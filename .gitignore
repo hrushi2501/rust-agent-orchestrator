@@ -1,0 +1,18 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# Rust
+/target/
+
+# Lean 4
+proofs/lean/.lake/
+
+# Dashboard / Node
+dashboard/node_modules/
+dashboard/dist/
+
+# Environment & local state
+.env
+.env.*
+!.env.example
