@@ -1,0 +1,42 @@
+# Proposed syntax. diff is a user-supplied, sanitized, immutable artifact.
+version = 1
+name = "second-opinion"
+
+[agents.lead]
+profile = "astra"
+permissions = []
+
+[agents.reviewer]
+profile = "helium"
+permissions = []
+
+[tasks.triage]
+agent = "lead"
+inputs = ["run.diff"]
+prompt = 'Choose relevant checks. Return only {"requests":["correctness","tests"]} or a subset, including empty.'
+reviewers = ["correctness", "tests"]
+max_requests = 2
+
+[tasks.correctness]
+agent = "reviewer"
+depends_on = ["triage"]
+inputs = ["run.diff"]
+prompt = "Find behavioral regressions. Cite changed lines and a counterexample or report none."
+
+[tasks.tests]
+agent = "reviewer"
+depends_on = ["triage"]
+inputs = ["run.diff"]
+prompt = "Identify missing boundary tests. Give input, expected outcome and changed line or report none."
+
+[tasks.synthesize]
+agent = "lead"
+depends_on = ["triage", "correctness", "tests"]
+inputs = ["run.diff", "triage.output"]
+selected_inputs = ["correctness.output", "tests.output"]
+prompt = "Check evidence against the diff. Deduplicate findings, flag uncertainty and list checks skipped."
+
+[workflow]
+output = "synthesize"
+max_parallel = 2
+timeout_seconds = 300

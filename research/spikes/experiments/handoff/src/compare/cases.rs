@@ -1,0 +1,8 @@
+use super::*;
+pub(super) const CASES:[Case;5]=[
+Case{name:"dice",rev:BASE,path:LIB,issue:BUG,control:r#"assert!((strsim::sorensen_dice("日本語","本語学")-0.5).abs()<1e-10);"#},
+Case{name:"single",rev:"c4cdd9c35dfaf7fa4e5e023d22854180b114dd9c",path:LIB,issue:"Jaro and Jaro-Winkler must return 1.0 for equal one-character strings and 0.0 for different one-character strings without panicking.",control:r#"for f in [strsim::jaro,strsim::jaro_winkler] {assert_eq!(f("δ","δ"),1.0);assert_eq!(f("δ","β"),0.0);}"#},
+Case{name:"transposition",rev:"cd2e7b3bddceb17bcac0fe319f6fd325107be7ce",path:LIB,issue:"Jaro incorrectly counts transpositions. Compare ordered matched subsequences and halve mismatches with integer division. Both jaro and jaro_winkler on 'a jke' versus 'jane a k' should be within 0.001 of 0.6.",control:r#"for f in [strsim::jaro,strsim::jaro_winkler] {assert!((f("jane a k","a jke")-0.6).abs()<0.001);}"#},
+Case{name:"carry",rev:"fc092817fa8689298eaac28ff49bd8bede4ff605",path:"src/duration.rs",issue:"parse_duration panics when exactly one second of subsecond units is added to u64::MAX seconds. Return DurationError::NumberOverflow instead.",control:r#"assert_eq!(humantime::parse_duration("18446744073709551615s 999999999ns 1ns"),Err(humantime::DurationError::NumberOverflow));"#},
+Case{name:"zero",rev:"170b9044c8b7da5f06341dff56cad0fa98680313",path:"src/duration.rs",issue:"parse_duration should accept a bare zero or multiple zero digits as Duration::ZERO. Nonzero numbers without units and empty strings must remain errors.",control:r#"assert_eq!(humantime::parse_duration("000"),Ok(std::time::Duration::ZERO));assert!(humantime::parse_duration("01").is_err());assert!(humantime::parse_duration("").is_err());"#}
+];

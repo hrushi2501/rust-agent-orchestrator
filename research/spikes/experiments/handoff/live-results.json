@@ -1,0 +1,32 @@
+{
+  "host": "macOS arm64",
+  "versions": {"agy": "1.6.4", "codex": "0.180.0", "rustc": "1.100.1"},
+  "repo": "https://github.com/rapidfuzz/strsim-rs.git",
+  "base": "dacc84c0dc61eff0ee0ff66962bcf2e17018ad26",
+  "sequential": true,
+  "runs": [
+    {
+      "mode": "live",
+      "result": "ACCEPTED",
+      "case": {"a": "aλb", "b": "λbc", "expected": 0.5},
+      "wall_ms": 31845,
+      "sampled_tree_peak_kib": 1098832,
+      "stage_peaks_kib": null
+    },
+    {
+      "mode": "live",
+      "result": "ACCEPTED",
+      "case": {"a": "αab", "b": "αac", "expected": 0.5},
+      "wall_ms": 25649,
+      "sampled_tree_peak_kib": 1361424,
+      "stage_peaks_kib": {"antigravity": 367616, "codex": 758336, "setup": 17808, "tests": 1361424}
+    }
+  ],
+  "both_runs": {
+    "baseline_passed": 107,
+    "regression_failed_on_base": true,
+    "fix_scope": "strsim::sorensen_dice",
+    "substitution": [".len()", ".chars().count()"],
+    "verified_passed": 108
+  }
+}

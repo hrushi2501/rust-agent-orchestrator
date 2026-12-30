@@ -1,0 +1,10 @@
+name = "harness-formal"
+version = "0.1.0"
+defaultTargets = ["Harness", "harness-vectors"]
+
+[[lean_lib]]
+name = "Harness"
+
+[[lean_exe]]
+name = "harness-vectors"
+root = "Main"

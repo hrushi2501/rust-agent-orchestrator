@@ -1,356 +1,689 @@
-# rust-harness
+# Harness
 
-> A resource-aware, headless, heterogeneous multi-agent coding harness written in Rust — designed to coordinate cloud and local AI coding agents under unified scheduling, context budgeting, and formally specified delegation policies.
+> A programmable, subscription-first, heterogeneous agentic coding harness planned in Rust 2024, with a separate Lean 4 control-plane model.
 
-**Status:** Design & research specification (December 2026)  
-**First workload:** Automated code review  
-**Deployment target:** Headless consumer hardware (self-hosted autonomous coding workstation)
+**Status:** Pre-implementation research & architecture plan (V1)<br>
+**Primary targets:** Subscription utilization efficiency · Workflow execution efficiency
+
+> **Note:** Everything below describes the **proposed V1 architecture and research plan**, not implemented or validated integrations. Reliable subscription authentication and quota observability across providers remain the highest-risk assumptions and are validated first before freezing the architecture.
 
 ---
 
 ## Vision
 
-Single-model harnesses try to extract maximum performance from one frontier model. `rust-harness` takes a different approach: it treats coding agents as heterogeneous workers with distinct strengths, latencies, costs, quotas, and privacy boundaries, and orchestrates them through a single Rust runtime.
+Program a team once. Choose which model fills each role for each run. Harness keeps the assignments, permissions and progress in sync. Agents work from role briefs and return results through Harness.
 
-Instead of manually choosing which model to invoke for each subtask, a strong supervisor decides **what** work needs to be done, while the harness decides **whether and how** to execute it — managing worker lifecycles, enforcing budgets, constructing compact contexts, and returning verified results.
+### Four basic tabs
 
-> **The models supply the intelligence. The Rust runtime supplies the execution infrastructure.**
+Proposed terminal interface for the headless laptop. The tabs edit the same configuration used by the CLI.
+
+| Tab | What you choose | What Harness handles |
+|---|---|---|
+| Connections | Provider, supported login, API key or local endpoint | Store secrets separately, discover accessible models, show billing mode, quota confidence and unsupported features |
+| Team | Roles, model profile per role, instructions, effort, tools and delegation rights | Validate bindings and preview effective permissions. One model can fill several roles in separate sessions |
+| Workflow | Goal, lead if needed, allowed handoffs, parallelism, limits and acceptance checks | Compile the finite graph, show data destinations and reject incompatible assignments before spending |
+| Run | Start, approve, pause, cancel or inspect | Track assignments, blockers, results, verification and per-account usage |
+
+### What the models see
+
+For a request like “fix duplicate imports”, the lead can give the investigator a focused question and the tester a reproduction target. Both work against the same revision. The implementer receives approved findings and returns a patch. A verifier checks that exact patch. A workflow can also run independent peers without a lead.
+
+- **You control structure.** [Example team configuration](docs/team.toml) separates role bindings from the work. Swap the lead profile before a run without editing any task. Bindings stay fixed during execution.
+- **Models divide the work.** Within user-defined slots, a lead supplies a bounded brief and acceptance criteria. Text cannot create roles, change permissions, pick routes or add graph edges.
+- **Harness coordinates.** Each assignment carries a run-scoped task ID, revision, role, approved inputs, deliverable and deadline. Return completed work with evidence or a blocker. Reject stale or duplicate results. A blocked required result prevents a successful join.
+- **Peer identities stay private by design.** Keep provider names, model IDs, account labels, raw errors and routing metadata out of peer messages. Exchange validated role outputs only. User-supplied content or model prose can still reveal identity. Operators retain a private audit trail.
+
+The [original review proposal](openspec/changes/allow-bounded-delegation/proposal.md) illustrates one narrower workflow. Its named models are examples. The broader role design above is pending spec review.
+
+### How we decide whether delegation helps
+
+Compare a solo lead, two mandatory peer reviews and optional reviews on the same pinned diffs, including clean controls. Hold profiles, verification rubric, host and time limits fixed. Repeat cases and include failures and quota refresh time.
+
+1. Reject any design that violates access or budget rules. Track missed seeded defects and false positives on clean changes.
+2. At equal or better recall and precision, compare unique confirmed findings per hour, median and tail completion time, peak memory and usage by account and window.
+3. Prefer delegation when it improves throughput or saves scarce subscription capacity without exceeding the user's other limits. Report trade-offs when neither wins. Leave uncertain usage unknown. Explain idle accounts and let the user revise assignments.
+
+## V1 Scope
+
+### Requirements
+
+| Capability | V1 requirement |
+|---|---|
+| Authentication | Connect multiple supported provider accounts |
+| Model discovery | Discover models available to each connected account |
+| Model profiles | Define personal preferences, roles, and reasoning configurations |
+| Agent definitions | Configure system instructions, models, tools, and permissions |
+| Workflow programming | Define sequential and parallel tasks declaratively |
+| Execution | Run workflows through a dependency-aware scheduler |
+| Limit management | Enforce account, model, workflow, and task-level policies |
+| User control | Inspect, approve, cancel, and override permitted decisions |
+| Persistence | Store workflows, execution state, logs, and artifacts |
+| Local inference | Support at least one local inference backend |
+| Formal verification | Verify selected scheduling and authorization invariants |
+| Benchmarking | Measure quality, execution speed, and resource consumption |
+
+### Explicit Non-Goals (V1)
+
+The architecture leaves room for these later, but V1 will **not** include:
+
+- LLM-generated workflows
+- Autonomous model selection through additional LLM inference
+- Unlimited recursive delegation
+- Multi-machine distributed execution
+- Training our own model
+- Implementing our own transformer inference engine
+- A full web dashboard
+- Concurrent, uncontrolled editing of a shared workspace
+- Supporting every AI provider on the market
+
+---
+
+## Optimization Objectives
+
+V1 targets two primary parameters rather than raw microbenchmark speed:
+
+| Objective | Measurement |
+|---|---|
+| **Subscription utilization efficiency** | Useful, verified work accomplished under authorized subscription constraints |
+| **Workflow execution efficiency** | End-to-end completion latency and useful throughput at comparable quality |
+
+Supporting metrics:
+
+- P50 / P95 workflow latency
+- Task completion rate
+- Scheduler dispatch overhead
+- Peak memory consumption
+- Provider consumption, separated by accounting unit
+- Number of unnecessary inference calls
+- Policy violations and denied operations
+- Failed and abandoned task costs
+- Time spent waiting for available resources
+- Context transferred between agents
+
+Comparisons will benchmark against sequential execution, manual multi-provider workflows, and existing heterogeneous orchestration tools.
+
+---
+
+## System Architecture
+
+V1 is designed as a **modular monolith**: a single Rust application (aside from external provider runtimes and inference processes that inherently run separately) with clear boundaries enforced via the Cargo workspace.
 
 ```mermaid
 flowchart TD
-    A["User task / PR event"] --> B["Supervisor (e.g. Astra)"]
-    B <--> C["Rust orchestration engine"]
-    C --> D["Codex workers"]
-    C --> E["Antigravity workers"]
-    C --> F["Local model workers"]
-    D --> G["Sol / Terra / Luna"]
-    E --> H["Helium / Hydrogen"]
-    F --> I["Open-weight models"]
-    G --> J["Results & verification"]
-    H --> J
-    I --> J
-    J --> B
-    B --> K["Final solution"]
+    U["Terminal interface"] --> A["Application service"]
+    A --> B["Account and model management"]
+    A --> C["Workflow compiler"]
+    B --> D["Policy and quota engine"]
+    C --> E["Execution scheduler"]
+    D <--> E
+    E --> F["Worker runtime"]
+    F --> G["Native agents"]
+    F --> H["External agents"]
+    G --> I["Model providers"]
+    H --> J["Agent backends"]
+    F --> K["Tools and workspaces"]
+    E <--> L["Persistence and events"]
+    F --> L
 ```
 
----
+### Control Plane vs. Execution Plane
 
-## Why Heterogeneous Orchestration?
-
-Recent empirical work strongly motivates task-aware delegation rather than uniform frontier-model execution:
-
-- **Cost savings via read-only delegation:** [*Does Training-Free Delegation Improve Cost Efficiency in Multi-Agent Software Engineering Systems?*](https://arxiv.org/abs/2612.02273) (Dec 2026) found that delegating subtasks from frontier models to smaller, read-only agents reduced median cost by **13–13.6%** on software issue resolution and **44.8–82.6%** on code review, with no statistically significant performance degradation. Savings largely came from eliminating repeated commands and unnecessary frontier-model reasoning.
-- **Heterogeneous vs. homogeneous teams:** [*Scaling Inference-Time Compute with Teams of Coding Agents*](https://arxiv.org/abs/2610.17471) (Oct 2026) showed a 17-agent heterogeneous team scoring within **1.4 points** of a strong 5-agent homogeneous team at **70% lower cost** — while cautioning that multi-agent teams generally consume more total resources than solo agents. The goal is *not* to spawn more agents; it is to allocate intelligence efficiently.
-- **Orchestration architecture dominates:** A 2026 coordination study ([arXiv:2607.27877](https://arxiv.org/abs/2607.27877)) showed that varying coordination strategies on identical tasks and models shifted scores by **over 30 points** and **doubled execution time**.
-
----
-
-## Landscape & Differentiation
-
-Cross-model delegation already exists across several tools and community projects:
-
-| Project | Existing Capabilities |
+| Control plane | Execution plane |
 |---|---|
-| [Codex](https://developers.openai.com/codex/subagents/) | Specialized subagents with configurable model selection |
-| [Google Antigravity](https://antigravity.google/docs/models/) | Stronger planner paired with a faster executor (including [Gemini Helium](https://antigravity.google/docs/changelog/)) |
-| [OpenCode](https://opencode.ai/docs/agents/) | Subagents using independently configured providers and models |
-| [Pi](https://pi.dev/) | Extensible cross-model delegation through community extensions |
-| [CLI-Subagents](https://github.com/lunati228/CLI-Subagents) | Delegation between Codex, Antigravity, Claude Code, and OpenCode |
-| [Crew MCP](https://github.com/chasenstark/crew-mcp) | Cross-provider coding teams and isolated worktrees |
-| [Agent Pool MCP](https://github.com/rnd-pro/agent-pool-mcp) | Background delegation, scheduling, and cross-model reviews |
+| Authentication | Model inference |
+| Model registry | Agent loops |
+| Model profiles | Context construction |
+| Workflow compilation | Tool execution |
+| Scheduling | External agent processes |
+| Policies and quotas | Artifact generation |
+| User approvals | Verification |
 
-`rust-harness` does **not** claim cross-model delegation itself is novel. Its differentiation lies in combining the following into a single cohesive runtime:
+The control plane decides **what is allowed and what should execute**. The execution plane **performs the work**.
 
-> A resource-aware orchestration runtime that dynamically selects and coordinates heterogeneous coding agents, optimizing verified task completion against execution time, model consumption, available quotas, and local hardware constraints.
+### Component Registry
 
-| Conventional Multi-Agent System | `rust-harness` |
-|---|---|
-| Fixed model assignments | Task-aware dynamic routing |
-| Spawn agents on request | Spawn only when expected benefit justifies overhead |
-| Simple parallel execution | Resource- and dependency-aware scheduling |
-| Unbounded, duplicated agent contexts | Compact, selectively constructed task contexts |
-| Best-effort completion reporting | Verification and reproducible evaluations |
-| Static permission configs | Capability-based delegation with formally specified invariants |
+| Component | Responsibility | Main dependency |
+|---|---|---|
+| Protocol | Typed requests, events, IDs, and errors | None beyond serialization |
+| Identity | Accounts, owners, and workspaces | Protocol |
+| Authentication | OAuth, credentials, and token renewal | Identity |
+| Providers | Native model and external agent integration | Authentication |
+| Registry | Available models and their capabilities | Providers |
+| Profiles | User-defined model preferences | Registry |
+| Workflow compiler | Parse and validate workflow definitions | Protocol |
+| Policy engine | Permissions and deterministic admission rules | Protocol |
+| Quota engine | Track usage, reservations, and limits | Providers, policy |
+| Scheduler | Dependency-aware resource allocation | Workflow, quota |
+| Native agent runtime | Model–tool–observation loop | Providers, tools |
+| Context engine | Construct and bound agent context | Protocol |
+| Tool engine | Repository and command operations | Policy, workspace |
+| Workspace manager | Repository snapshots and isolation | Policy |
+| Storage | Durable state and artifact metadata | Protocol |
+| Observability | Traces, performance metrics, and events | Protocol |
+| Application service | Coordinate all subsystems | Core components |
+| CLI | User interaction | Application service |
+| Evaluation | Benchmarks, simulations, and correctness testing | Application service |
+
+Components stay isolated from unrelated internals: the scheduler never handles OAuth, and provider adapters never decide workflow execution order.
 
 ---
 
-## Architecture
+## Multi-Account & Multi-Tenancy Model
 
-The runtime uses a common worker abstraction supporting two execution modes: **external coding-agent adapters** (for fast, subscription-compatible value) and a **native agent loop** (for local models and direct model APIs).
+| Entity | Meaning |
+|---|---|
+| User | Owner of the harness installation |
+| Tenant | Logical ownership and isolation boundary |
+| Workspace | A repository or project belonging to a tenant |
+| Provider | OpenAI, Google, Anthropic, or local inference |
+| Account | An authenticated provider identity |
+| Model | A model available through an account |
+| Profile | User-defined configuration for a model |
+| Agent | Model profile combined with instructions and permissions |
+| Task | Work assigned to an agent |
+| Run | An execution instance of a workflow |
 
 ```mermaid
-flowchart TD
-    A["Rust orchestration core"] --> B["Unified worker interface"]
-    B --> C["Native agents"]
-    B --> D["External agents"]
-    C --> E["Custom agent loop"]
-    E --> F["Local models & model APIs"]
-    D --> G["Codex adapter"]
-    D --> H["Antigravity adapter"]
+erDiagram
+    TENANT ||--o{ ACCOUNT : owns
+    TENANT ||--o{ WORKSPACE : owns
+    TENANT ||--o{ PROFILE : defines
+    ACCOUNT ||--o{ MODEL_ENTITLEMENT : provides
+    MODEL_ENTITLEMENT ||--o{ PROFILE : configures
+    PROFILE ||--o{ AGENT : powers
+    WORKSPACE ||--o{ WORKFLOW : contains
+    WORKFLOW ||--o{ RUN : executes
+    RUN ||--o{ TASK : contains
+    AGENT ||--o{ TASK : performs
 ```
 
-### Lightweight OS Analogy
+The same underlying model can have multiple entitlements and profiles with distinct credentials, authorization, quotas, and data policies:
 
-| OS Concept | Harness Equivalent |
+```text
+openai/personal/sol
+openai/work/sol
+google/personal/helium
+google/college/hydrogen
+local/default/qwen
+```
+
+| Level | V1 support |
 |---|---|
-| Process | Agent session |
-| Process scheduler | Dependency- and resource-aware execution scheduler |
-| IPC | Structured inter-agent messaging |
-| Process table | Active agent registry |
-| Memory management | Context and inference resource budgeting |
-| User permissions | Capability-based delegation policies |
-| Exit status | Verified task completion state |
-| Process isolation | Sandboxed workspaces / read-only modes |
-| Resource limits | Time, token, quota, and concurrency budgets |
+| Multiple providers for one user | Yes |
+| Multiple authorized accounts of the same provider | Where the integration supports safe account isolation |
+| Multiple mutually untrusted users on one server | No (data model ready, implemented later) |
 
-> **Note on performance:** Remote inference latency dominates Rust orchestration overhead. Real speedups come from eliminating unnecessary frontier inference, parallelizing independent subtasks, and avoiding duplicated context and repository reads.
-
-### Core Layers
-
-| Layer | Responsibility |
-|---|---|
-| Agent runtime | Owns the model–tool loop for native agents |
-| Worker adapters | Integrates Codex CLI / app-server and Antigravity CLI |
-| Model registry | Tracks discovered models, roles, and capabilities |
-| Router | Scores and selects eligible workers for each task |
-| Scheduler | Enforces parallelism, task dependencies, and budgets |
-| Context engine | Builds compact, scoped contexts (e.g., targeted git diffs) |
-| Policy engine | Validates delegation capabilities and data-boundary rules |
-| Session store | Persists tasks, event streams, and results for recovery |
-| MCP server | Exposes delegation tools directly to existing coding agents |
-| HTTP server | Powers the remote dashboard and task submission API |
-| Evaluation engine | Runs reproducible benchmarks against baseline configurations |
+V1 is **single-user, multi-account**, not a multi-tenant SaaS. Ownership boundaries are still modeled from day one, credentials are never shared implicitly across tenants/workspaces/processes, and multiple accounts must never be used to bypass provider limits.
 
 ---
 
-## Backend Integrations
+## Authentication & Provider Strategy
 
-All integrations target official, documented interfaces and respect account limits, terms, and separate API credential boundaries. (Exact model availability and subscription quotas are validated against live accounts during Phase 1.)
+Authentication and provider entitlements are the largest feasibility risk in V1.
 
-| Backend | Tool Loop Owner | Inference Host | Integration Path |
+### Candidate Integration Matrix
+
+| Provider | Authentication | Execution strategy | Quota visibility |
 |---|---|---|---|
-| **Codex CLI / app-server** | Codex | OpenAI | `codex exec --json` or JSON-RPC [app-server](https://learn.chatgpt.com/docs/app-server) with [subscription auth](https://learn.chatgpt.com/docs/auth) |
-| **Antigravity CLI** | Antigravity | Google | `agy models` & `agy -p ... --output-format stream-json` ([headless docs](https://antigravity.google/docs/cli/headless/), [remote SSH auth](https://antigravity.google/docs/install/?tab=ide)) |
-| **Native API adapter** | `rust-harness` | Remote provider | OpenAI-compatible API with explicit API credentials ([Antigravity SDK notes](https://antigravity.google/docs/install/?tab=cli)) |
-| **Native local adapter** | `rust-harness` | Local hardware | OpenAI-compatible local inference server (bring-your-own backend) |
+| ChatGPT | Official OAuth | Native Responses API | Requires validation |
+| Codex | Official account authentication | App-server adapter | Documented rate-limit RPC |
+| Antigravity | Existing account authentication | ACP | Documented quota commands |
+| Claude | Supported Claude Code/SDK integration or API credentials | External adapter or native API | Usage events, subject to support |
+| OpenRouter / compatible gateways | Explicit API key candidate | Validate endpoint, model routing and billing before use | Unknown until validated |
+| Local models | Local endpoint | Native runtime | Locally measurable resources |
 
-### Example CLI Invocations
+Key findings to date:
 
-```bash
-# Codex non-interactive structured worker
-codex exec --json \
-  --model gpt-6-luna \
-  --sandbox read-only \
-  "Analyze this repository's authentication flow."
+- **OpenAI:** Official subscription OAuth integration shares applicable Plus usage limits across applications; a separate client does not imply a separate quota ([OpenAI token sharing docs](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)).
+- **Codex:** The app-server exposes `account/rateLimits/read` with usage percentages, metered bucket identifiers, and reset info ([Codex app-server docs](https://learn.chatgpt.com/docs/app-server)). Whether those values cover a separate native OAuth integration requires testing.
+- **Antigravity:** Supports machine-readable quota discovery (`agy usage --json`) and quota refresh in its ACP integration ([Antigravity usage CLI docs](https://antigravity.google/docs/cli/commands/usage/)).
+- **Anthropic:** Documents subscription usage for certain Claude Code / Agent SDK workflows, with restrictions on third-party subscription integrations ([Claude account login docs](https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account)). Permitted distribution models must be validated before advertising Claude subscription support.
 
-# Antigravity model discovery & headless streaming worker
-agy models
-agy -p "Review the database migration for correctness." \
-  --model gemini-helium-medium \
-  --output-format stream-json
-```
+### Provider Capabilities
 
----
+Rather than hiding differences behind a lowest-common-denominator interface, providers declare explicit capabilities (preliminary shape):
 
-## MCP Interface
-
-Rather than forcing a new chat UI from day one, `rust-harness` exposes itself as an **MCP server** (using the official asynchronous Rust SDK `rmcp`), pluggable directly into existing coding agents such as [Codex](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) over stdio or HTTP.
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant A as Supervisor (Codex)
-    participant H as rust-harness (MCP)
-    participant W as Worker (e.g. Helium)
-
-    U->>A: Review my pull request
-    A->>H: list_models()
-    H-->>A: Available workers & profiles
-    A->>H: delegate(bounded subtask)
-    H->>W: Execute with policy & budget
-    W-->>H: Findings & evidence
-    H-->>A: Structured result
-    A-->>U: Consolidated review
-```
-
-### Initial Tool Surface
-
-| Tool | Responsibility |
-|---|---|
-| `list_models` | Discover available workers, roles, and capabilities |
-| `delegate` | Submit a bounded task to a selected or routed worker |
-| `agent_status` | Inspect running task progress and resource usage |
-| `collect_results` | Retrieve structured findings and evidence |
-| `cancel_agent` | Terminate a worker cleanly and reclaim resources |
-
-Example delegation request:
-
-```json
-{
-  "task": "Inspect the payment module for transaction consistency bugs",
-  "model": "agy/helium",
-  "effort": "medium",
-  "permissions": "read_only",
-  "timeout_seconds": 180,
-  "expected_output": "findings_with_evidence"
+```rust
+pub struct ProviderCapabilities {
+    pub model_discovery: bool,
+    pub native_inference: bool,
+    pub external_agent_execution: bool,
+    pub quota_discovery: bool,
+    pub token_accounting: bool,
+    pub session_resume: bool,
+    pub cancellation: bool,
+    pub custom_system_prompt: bool,
+    pub enforceable_tool_limits: bool,
 }
 ```
 
----
-
-## Routing & Scheduling
-
-Workers are registered with measured and declared profiles:
-
-```toml
-[[workers]]
-id = "helium"
-backend = "antigravity"
-model = "gemini-helium-medium"
-roles = ["exploration", "review", "implementation"]
-max_parallel = 2
-
-[[workers]]
-id = "luna"
-backend = "codex"
-model = "gpt-6-luna"
-roles = ["exploration", "triage"]
-max_parallel = 2
-```
-
-Routing progresses in two stages:
-
-1. **Deterministic heuristics (initial):** Route based on task type, required permissions, availability, concurrency limits, privacy constraints, and prior failure history. The supervisor may express a model preference, while the scheduler retains authority to accept, reject, or substitute an eligible worker.
-2. **Utility-based dynamic routing (Phase 4):** Rank candidate workers using historical execution and benchmark data:
-
-$$
-m^* = \arg\max_{m} \frac{P(\text{successful completion} \mid m, t)}{\alpha T_m + \beta C_m + \gamma R_m}
-$$
-
-where:
-- $m$ — candidate worker/model
-- $t$ — task representation
-- $T_m$ — estimated execution time
-- $C_m$ — estimated model/quota consumption
-- $R_m$ — estimated local resource consumption
-- $\alpha, \beta, \gamma$ — normalized optimization weights
+Workflows requiring guarantees a backend cannot enforce (such as custom system prompts or enforceable tool limits) must reject that backend or explicitly opt into its limitations.
 
 ---
 
-## Illustrative Workflow: Automated Code Review
+## Quota & Limit Management
 
-For a pull request touching authentication, ingestion, and database operations:
+### Limit Categories
+
+| Limit | Examples |
+|---|---|
+| Provider consumption | Requests, subscription allowances |
+| Account consumption | Five-hour or weekly quota |
+| Shared model-group consumption | Multiple models consuming the same quota bucket |
+| Model restrictions | Reserve flagship models for important tasks |
+| Rate limits | Requests or tokens per minute |
+| Workflow budget | Maximum tokens, duration, or expenditure |
+| Task budget | Maximum agent turns and tool calls |
+| Concurrency | Maximum simultaneous executions |
+| Hardware | Memory and CPU constraints |
+
+### Quota Buckets
+
+Quotas are **not** modeled as a single percentage per model because multiple models may draw from shared account- or group-level buckets (diagram is illustrative):
 
 ```mermaid
 flowchart TD
-    A["Pull request received"] --> B["Diff analysis & supervisor decomposition"]
-    B --> C["Worker A: map affected code"]
-    B --> D["Worker B: inspect transaction logic"]
-    B --> E["Worker C: inspect authentication"]
-    C --> F["Collect, deduplicate & verify evidence"]
-    D --> F
-    E --> F
-    F --> G["Supervisor final synthesis"]
-    G --> H["Dashboard & PR comments"]
+    A["Google account"] --> B["Five-hour allowance"]
+    A --> C["Weekly allowance"]
+    A --> D["Model-group allowance"]
+    E["Helium task"] --> B
+    E --> C
+    E --> D
+    F["Hydrogen task"] --> B
+    F --> C
 ```
 
-1. The Rust engine parses the Git diff and builds minimal, task-specific contexts.
-2. The supervisor decomposes the review into independent read-only subtasks.
-3. Eligible workers run concurrently under strict timeouts and budgets.
-4. Findings are collected, deduplicated, verified against evidence, and accounted for.
-5. The supervisor resolves disagreements and produces the consolidated review.
+Each normalized bucket records: `account_id`, `bucket_id`, `scope` (account / model group / model), `used`, `remaining`, `unit` (percent / tokens / requests / credits / currency), `resets_at`, `observed_at`, `source` (provider / local ledger / manual declaration), and `confidence` (known / estimated / stale / unknown). Quota values are never fabricated.
 
-*(Specific model-to-category assignments are hypotheses to be measured, not hardcoded assumptions.)*
+### Programmable Policies
+
+Proposed TOML policy syntax (where "below 40%" means **remaining allowance below 40%**):
+
+```toml
+[policy]
+allow_paid_api = false
+allow_overage_credits = false
+max_parallel_agents = 4
+unknown_quota = "block"
+
+[[rules]]
+name = "preserve-astra"
+account = "openai/personal"
+model = "astra"
+min_remaining_percent = 40
+on_violation = "block"
+
+[[rules]]
+name = "conserve-opus"
+account = "anthropic/personal"
+model = "opus"
+min_remaining_percent = 50
+on_violation = "require_approval"
+
+[[rules]]
+name = "google-concurrency"
+account = "google/personal"
+max_concurrent_agents = 2
+
+[[rules]]
+name = "local-memory"
+provider = "local"
+max_memory_mb = 10000
+max_concurrent_agents = 1
+```
+
+| Remaining quota | Threshold | Runtime decision |
+|---:|---:|---|
+| 80% | 40% | Allow, subject to other limits |
+| 45% | 40% | Allow |
+| 40% | 40% | Allow |
+| 35% | 40% | Block |
+| Unknown | 40% | Apply `unknown_quota` policy |
+| Exhausted | 40% | Reject until available |
+
+### Atomic Reservations
+
+To prevent concurrent workers from oversubscribing the same observed quota, admission uses reservations:
+
+```mermaid
+sequenceDiagram
+    participant S as Scheduler
+    participant Q as Quota engine
+    participant W as Worker
+    S->>Q: Request reservation
+    Q->>Q: Atomic admission check
+    Q-->>S: Reservation granted
+    S->>W: Start task
+    W-->>Q: Report consumption
+    W-->>S: Complete task
+    S->>Q: Reconcile reservation
+```
+
+**Important boundary:** Locally controlled budgets can be enforced strictly. Provider-reported thresholds reflect the latest observation, and predicted subscription consumption is an estimate because external usage and proprietary metering can change quota out-of-band. Formal proofs preserve this distinction.
 
 ---
 
-## Formal Safety Invariants (Lean 4)
+## Programmable Workflows
 
-Delegation introduces privilege-escalation and budget-overrun risks. `proofs/lean/` will formally specify and verify core delegation policy invariants, while Rust enforces them at runtime and OS sandboxing provides actual process/filesystem containment:
+Workflows use a declarative **TOML** format — readable, well-supported in Rust, and free of arbitrary executable expressions in V1.
 
-$$
-\text{Capabilities}_{\text{child}} \subseteq \text{Capabilities}_{\text{parent}}
-$$
+```toml
+version = 1
+name = "repository-review"
 
-Target invariants:
+[agents.explorer]
+profile = "luna"
+system = "Explore the affected repository components."
+permissions = ["read", "search"]
 
-- Child workers cannot escalate permissions beyond their parent's capabilities.
-- Delegation cannot exceed the authorized maximum depth.
-- Allocated sub-budgets cannot exceed the parent's remaining budget.
-- Cancelled tasks cannot spawn new workers.
-- Restricted repository data cannot be routed to unauthorized remote providers.
+[agents.reviewer]
+profile = "helium"
+system = "Find correctness issues and regressions."
+permissions = ["read", "search"]
+
+[agents.security]
+profile = "sol"
+system = "Identify security issues with supporting evidence."
+permissions = ["read", "search"]
+
+[agents.supervisor]
+profile = "astra"
+system = "Consolidate and prioritize validated findings."
+
+[tasks.explore]
+agent = "explorer"
+prompt = "Analyze the current Git diff."
+
+[tasks.review]
+agent = "reviewer"
+depends_on = ["explore"]
+inputs = ["explore.output"]
+prompt = "Review affected components."
+
+[tasks.audit]
+agent = "security"
+depends_on = ["explore"]
+inputs = ["explore.output"]
+prompt = "Audit the changes."
+
+[tasks.summarize]
+agent = "supervisor"
+depends_on = ["review", "audit"]
+inputs = ["review.output", "audit.output"]
+prompt = "Produce the final report."
+
+[workflow]
+output = "summarize"
+max_parallel = 3
+timeout_seconds = 900
+```
+
+```mermaid
+flowchart TD
+    A["Luna: Explore"] --> B["Helium: Review"]
+    A --> C["Sol: Audit"]
+    B --> D["Astra: Summarize"]
+    C --> D
+```
+
+`depends_on` defines **execution ordering**, while `inputs` explicitly declares **which predecessor artifacts are passed downstream**. Upstream transcripts are never injected implicitly.
+
+### Compilation & Primitives
+
+The compiler validates workflows without any model calls:
+
+1. Syntax validation
+2. Schema validation
+3. Agent and profile resolution
+4. Capability checking
+5. Dependency resolution
+6. Cycle detection
+7. Artifact-reference validation
+8. Static policy checks
+9. Execution-plan construction
+
+Runtime quota and availability checks run again immediately before task dispatch.
+
+| Primitive | V1 |
+|---|---|
+| Sequential / parallel execution & join | Yes |
+| Explicit artifact passing | Yes |
+| Timeout & cancellation | Yes |
+| Bounded retry | Yes |
+| Manual approval & user-authorized fallback | Yes |
+| Dynamic graph modification | No |
+| Arbitrary expressions | No |
+| Unbounded loops | No |
 
 ---
 
-## Planned Workspace Structure
+## Autonomy, Policy Hierarchy & CLI
+
+Workflow autonomy is separate from agent autonomy. The user chooses the maximum authorized level; neither workflows, agents, nor models can escalate themselves.
+
+| Autonomy level | Behavior |
+|---|---|
+| **A0** | Inference only; no tools |
+| **A1** | Read-only repository operations |
+| **A2** | Workspace-scoped modifications |
+| **A3** | Authorized command execution and testing |
+| **A4** | Approved external side effects |
+
+```mermaid
+flowchart TD
+    A["Installation hard limits"] --> B["User policy"]
+    B --> C["Workspace policy"]
+    C --> D["Workflow policy"]
+    D --> E["Agent capabilities"]
+    E --> F["Task permissions"]
+```
+
+Effective permissions are the **intersection** of applicable grants, with explicit denies taking precedence. Provider inference network access is treated separately from tool network access.
+
+### Planned CLI Commands
+
+| Command | Purpose |
+|---|---|
+| `harness account login` / `list` / `logout` | Manage connected accounts |
+| `harness models sync` | Refresh model availability |
+| `harness quota refresh` / `status` | Refresh and inspect observable provider limits |
+| `harness profile create` | Create reusable model configuration |
+| `harness workflow validate` / `plan` | Validate DAG and preview tasks, models, and dependencies before spending quota |
+| `harness run` | Start execution (foreground in V1; daemon planned next) |
+| `harness status` / `logs` | Inspect progress and execution history |
+| `harness pause` / `cancel` | Stop new dispatches or cancel running execution |
+| `harness approve` | Authorize a pending action |
+| `harness policy explain` | Explain why execution was allowed or blocked |
+
+---
+
+## Repository Structure & Tech Stack
+
+This is the **target** layout; crates will be created incrementally as their responsibilities become necessary (no empty layers).
 
 ```text
-rust-harness/
+harness/
 ├── Cargo.toml
+├── rust-toolchain.toml
+├── rustfmt.toml
+├── clippy.toml
+├── deny.toml
+├── AGENTS.md
+├── .cargo/config.toml
+├── .agents/skills/            # OpenSpec + project-specific Agent Skills
 ├── crates/
-│   ├── harness-protocol/    # Shared task, event, capability, and result types
-│   ├── harness-core/        # Scheduler, router, task graph, and session manager
-│   ├── harness-providers/   # Codex, Antigravity, native API, and local adapters
-│   ├── harness-tools/       # Structured tools for the native agent loop
-│   ├── harness-mcp/         # rmcp-based MCP server
-│   ├── harness-server/      # HTTP API & remote dashboard backend
-│   ├── harness-cli/         # CLI entrypoint and worker management
-│   └── harness-eval/        # Reproducible benchmark runner & metrics
-├── proofs/
-│   └── lean/                # Lean 4 policy & delegation invariant proofs
-└── dashboard/               # Minimal web dashboard for headless deployments
+│   ├── harness-protocol/      # IDs, accounts, models, tasks, events, artifacts, errors
+│   ├── harness-workflow/      # Schema, parser, compiler, validation, graph, expressions
+│   ├── harness-providers/     # Capabilities, inference, external agents, auth, provider adapters
+│   ├── harness-policy/        # Permissions, capabilities, quota, budgets, admission, approvals
+│   ├── harness-core/          # App service, accounts, registry, profiles, scheduler, execution, sessions, recovery, telemetry
+│   ├── harness-agent/         # Runtime, state, context, prompts, inference, verification
+│   ├── harness-tools/         # Registry, filesystem, search, git, shell, workspace
+│   ├── harness-storage/       # SQLite migrations and persistence
+│   ├── harness-cli/           # CLI entrypoint, commands, output
+│   └── harness-eval/          # Benchmarks and evaluation suites
+├── formal/                    # Lean 4 + Lake project (Workflow, Scheduler, Authorization, Quota, Invariants)
+├── openspec/                  # config.yaml, canonical specs/, changes/, archive/
+├── research/                  # R01–R08 research tracks
+├── docs/                      # architecture/, adr/, threat-model.md, assumptions.md
+├── examples/                  # profiles/, agents/, policies/, workflows/
+├── tests/                     # fixtures/, contract/, integration/
+├── benchmarks/                # datasets/, workloads/, results/
+└── .github/workflows/         # ci.yml, release.yml
 ```
 
+### Crate Dependency Graph
+
+```mermaid
+flowchart TD
+    A["harness-cli"] --> B["harness-core"]
+    C["harness-eval"] --> B
+    B --> D["harness-workflow"]
+    B --> E["harness-agent"]
+    B --> F["harness-storage"]
+    B --> G["harness-policy"]
+    E --> H["harness-providers"]
+    E --> I["harness-tools"]
+    I --> G
+    D --> J["harness-protocol"]
+    F --> J
+    G --> J
+    H --> J
+```
+
+### Technology Shortlist
+
+- **Language & Cargo:** Rust 2024 edition with explicit Cargo resolver 3 ([Rust Edition Guide](https://doc.rust-lang.org/beta/edition-guide/rust-2024/cargo-resolver.html))
+- **Async & networking:** `tokio`, `tokio-util`, `reqwest`, `rustls`, `eventsource-stream`
+- **Config & serialization:** `serde`, `serde_json`, `toml`
+- **Auth & secrets:** `oauth2`, OIDC/JWT validation, OS keyring or protected headless secret storage
+- **Persistence & CLI:** SQLite (`rusqlite`), `clap`, `thiserror`, `anyhow` (at app boundaries)
+- **Search & graphs:** `grep`, `ignore`, small custom DAG or `petgraph` (Tree-sitter later)
+- **Observability & testing:** `tracing`, Criterion, `proptest`, Loom, `cargo-audit`, `cargo-deny`
+- **Verification & spec:** Lean 4 / Lake, [OpenSpec](https://github.com/Fission-AI/OpenSpec), GitHub Actions
+
+**Explicitly avoided in V1:** Redis, PostgreSQL, Kubernetes, microservices, large agent frameworks, custom protocols where standards exist, and premature allocator/unsafe optimizations.
+
 ---
 
-## Roadmap
+## OpenSpec & Agent Skills
 
-| Phase | Deliverable |
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) serves as the source of truth for behavior ([getting started](https://github.com/Fission-AI/OpenSpec/blob/main/docs/getting-started.md), [supported tools](https://github.com/Fission-AI/OpenSpec/blob/main/docs/supported-tools.md)). Each change flows through:
+
+```mermaid
+flowchart LR
+    A["Research"] --> B["Proposal"]
+    B --> C["Specifications and design"]
+    C --> D["Implementation tasks"]
+    D --> E["Code and verification"]
+    E --> F["Archive"]
+```
+
+Planned canonical capabilities for the currently empty directory `openspec/specs/` (`provider-authentication`, `account-isolation`, `model-discovery`, `model-profiles`, `quota-accounting`, `policy-engine`, `workflow-language`, `workflow-validation`, `task-scheduling`, `agent-execution`, `context-management`, `workspace-isolation`, `artifact-management`, `execution-persistence`, `observability`, `user-control`).
+
+Planned OpenSpec change sequence:
+
+| Order | Change | Deliverable |
+|---:|---|---|
+| 00 | `validate-provider-assumptions` | Research prototypes |
+| 01 | `bootstrap-workspace` | Cargo workspace, CI, and conventions |
+| 02 | `define-domain-protocol` | Shared IDs, events, and types |
+| 03 | `add-account-authentication` | Secure account lifecycle |
+| 04 | `add-model-discovery` | Account-specific model registry |
+| 05 | `add-model-profiles` | User-defined configurations |
+| 06 | `add-provider-adapters` | Uniform execution interfaces |
+| 07 | `add-quota-observability` | Provider quota normalization |
+| 08 | `add-policy-engine` | Deterministic authorization |
+| 09 | `add-workflow-language` | Declarative workflow format |
+| 10 | `add-workflow-compiler` | DAG validation |
+| 11 | `add-execution-scheduler` | Dependency-aware concurrency |
+| 12 | `add-native-agent-runtime` | Direct model–tool loop |
+| 13 | `add-tool-and-workspace-engine` | Controlled repository operations |
+| 14 | `add-artifacts-and-persistence` | State and result storage |
+| 15 | `add-user-execution-controls` | Approvals, cancellation, and inspection |
+| 16 | `add-formal-invariants` | Lean proofs and conformance tests |
+| 17 | `add-evaluation-suite` | Reproducible benchmarks |
+
+Deferred project-specific skills (following the [Agent Skills](https://agentskills.io/) format) are planned after evidence review: `rust-architecture`, `provider-integration`, `async-runtime`, `quota-engineering`, `workflow-engineering`, `security-review`, `lean-verification`, and `benchmark-engineering`.
+
+---
+
+## Formal Verification (Lean 4)
+
+`formal/Harness/` will model five critical state-machine invariants alongside the Rust implementation, linked via shared test vectors and conformance tests:
+
+| Invariant | Proposed theorem | Desired guarantee |
+|---|---|---|
+| Dependency safety | `dependencies_satisfied_before_dispatch` | A task cannot start before required predecessors succeed |
+| Capability monotonicity | `child_capabilities_subset` | A task cannot acquire unauthorized permissions |
+| Budget conservation | `reservations_preserve_budget` | Local reservations cannot exceed authorized local budgets |
+| Tenant isolation | `cross_tenant_access_denied` | Formal authorization rejects cross-owner resource access |
+| Terminal-state safety | `terminal_state_cannot_dispatch` | A cancelled or completed task cannot initiate new work |
+
+Lean verifies the **formal model** — it does not automatically prove the correctness of SQLite, third-party CLIs, provider quota reporting, or OS sandboxing.
+
+---
+
+## Research Roadmap
+
+| ID | Track | Core question | Priority |
+|---|---|---|---|
+| **R01** | Authentication & entitlements | How can we legitimately consume existing subscriptions? | P0 |
+| **R02** | Model discovery & quota management | What account and model information is actually observable? | P0 |
+| **R03** | Workflow languages & execution | How should users program composable workflows? | P0 |
+| **R04** | Native agent runtime | How do we implement inference, tools, context, and termination? | P0 |
+| **R05** | Scheduling & concurrency | How do we maximize throughput under constraints? | P0 |
+| **R06** | Security & tenant isolation | How do we protect credentials, repositories, and execution environments? | P0 |
+| **R07** | Formal methods | Which invariants should be proven using Lean? | P1 |
+| **R08** | Performance & evaluation | How do we demonstrate meaningful improvements? | P1 |
+
+Each track produces documented findings, confirmed vs. unconfirmed assumptions, small technical experiments where docs are insufficient, an ADR, and derived OpenSpec specifications.
+
+### Systems Worth Studying
+
+| System | Focus |
 |---|---|
-| **1 — Cross-model delegation** | Rust MCP server, Codex and Antigravity adapters, structured results, cancellation, bounded concurrency |
-| **2 — Automated code review** | Git diff analysis, concurrent read-only workers, supervisor synthesis, persistent tasks, minimal headless dashboard |
-| **3 — Native harness** | Custom agent loop for local models, structured tools, context budgeting |
-| **4 — Optimization & research** | Dynamic routing, reproducible benchmarking, resource-aware scheduling, Lean 4 proofs |
-
-### Explicit Non-Goals (v1)
-
-To keep scope focused on **one supervisor, two external backends, one local backend, and one production workload (automated code review)**, the initial release deliberately excludes:
-
-- Unlimited recursive delegation
-- Concurrent agents editing the same workspace
-- Training a custom routing model
-- Writing a custom LLM inference engine
-- Multi-machine distributed execution
-- A full-featured TUI
-- Exhaustive support for every AI provider
+| [Codex](https://github.com/openai/codex) | Rust agent architecture, provider integration, sessions, and permissions |
+| [OpenCode](https://github.com/anomalyco/opencode) | Multi-provider agent configurations and model discovery |
+| [Pi](https://pi.dev/) | Minimal agent loops and context efficiency |
+| [Tutti](https://github.com/nutthouse/tutti) | Declarative coding-agent workflows and worktree management |
+| [Agent Pool MCP](https://github.com/rnd-pro/agent-pool-mcp) | Cross-provider execution and delegation |
+| [Antigravity Dynamic Workflows](https://antigravity.google/docs/dynamic-workflows/) | Programmable sequential and parallel agent execution |
+| [Temporal](https://temporal.io/) | Durable execution, retries, and workflow lifecycle design |
+| [OpenSpec](https://github.com/Fission-AI/OpenSpec) | Specification-driven development |
 
 ---
 
-## Evaluation & Benchmarking
+## Assumption Register
 
-Optimization targets two primary metrics along the **quality–latency–resource Pareto frontier**:
-
-1. **Quality-adjusted execution time** — complete accurate, evidence-backed code reviews faster.
-2. **Quality-adjusted model consumption** — minimize expensive supervisor inference while maintaining review quality.
-
-Four configurations will be benchmarked on reproducible review datasets such as [c-CRAB](https://arxiv.org/abs/2603.23448) (historical human reviews + test-based validation):
-
-| Configuration | Purpose |
-|---|---|
-| Supervisor alone | Strong single-agent baseline |
-| Supervisor + homogeneous subagents | Native multi-agent baseline |
-| Supervisor + fixed heterogeneous workers | Isolate model-diversity gains |
-| Supervisor + dynamic scheduler | Measure orchestration & routing gains |
-
-**Tracked metrics:** review accuracy, false-positive rate, wall-clock duration, task throughput, aggregate tokens (where reported), supervisor usage, failure rate, and host memory usage. Subscription usage and metered API spend are always reported separately rather than conflated.
+| Assumption | Status | Validation method |
+|---|---|---|
+| ChatGPT OAuth supports native inference | Documented | Complete an authorized inference request |
+| All desired ChatGPT models are accessible | Unverified | Account-specific model discovery |
+| OAuth integration supports required native tools | Partially documented | Execute function-calling tests |
+| Exact subscription quota is observable | Not universally true | Inspect supported provider interfaces |
+| Antigravity ACP supports required model selection | Documented in principle | Multi-session prototype |
+| Multiple Google accounts run concurrently with isolated credentials | Unverified | Account-isolation experiment |
+| Third-party Claude subscription integration is permitted | Restricted | Confirm supported integration policy |
+| Models in one provider have independent quotas | False as a general assumption | Discover shared metering buckets |
+| Agent cancellation stops all associated processes | Unverified | Adversarial cancellation tests |
+| Git worktrees provide security isolation | False | Separate OS-level controls required |
+| Deterministic scheduling means deterministic responses | False | Models remain nondeterministic |
+| More workers increase useful throughput | Unverified | Controlled concurrency benchmarks |
+| Rust makes inference faster | False as a general assumption | Profile orchestration vs. inference |
+| Arbitrary external system prompts are enforceable | Backend-dependent | Provider capability tests |
+| Provider-side budget overshoot can always be prevented | False | Best-effort admission plus provider enforcement |
 
 ---
 
-## References
+## Immediate Next Steps
 
-- [Does Training-Free Delegation Improve Cost Efficiency in Multi-Agent Software Engineering Systems?](https://arxiv.org/abs/2612.02273) (arXiv:2612.02273)
-- [Scaling Inference-Time Compute with Teams of Coding Agents](https://arxiv.org/abs/2610.17471) (arXiv:2610.17471)
-- [Coordination strategies in multi-agent coding systems](https://arxiv.org/abs/2607.27877) (arXiv:2607.27877)
-- [c-CRAB: Code Review Agent Benchmark](https://arxiv.org/abs/2603.23448) (arXiv:2603.23448)
-- [Google Antigravity Changelog](https://antigravity.google/docs/changelog/) · [Models](https://antigravity.google/docs/models/) · [Headless CLI](https://antigravity.google/docs/cli/headless/)
-- [OpenAI Codex Auth](https://learn.chatgpt.com/docs/auth) · [App Server](https://learn.chatgpt.com/docs/app-server) · [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) · [Subagents](https://developers.openai.com/codex/subagents/)
+Use the [assumptions register](docs/assumptions.md) and [ordered checklist](openspec/changes/allow-bounded-delegation/tasks.md) for the R01/R02 review. OpenSpec is initialized. The [Lean model](formal/README.md) exists independently. Rust conformance and live cross-provider orchestration remain unverified.
+
+| Stage | Skills needed | Evidence of readiness |
+|---|---|---|
+| Now | Existing research-spike and OpenSpec skills, OAuth, protocol tracing, Linux process isolation | Redacted per-account capability matrix with blocked routes and host limits |
+| After review | Rust ownership, typed state machines, TOML validation, async cancellation, transactional accounting | Offline replay of every review selection and failure case |
+| Before live use | Provider integration, sandbox testing, Lean correspondence, benchmark design | Denial tests, vector agreement and approved comparison runs |
+
+The owner decides the workflow semantics and acceptable trade-offs. The coding agent implements reviewed slices in Rust and returns tests, measured results and unresolved risks. Treat the component and crate lists above as candidates until review.

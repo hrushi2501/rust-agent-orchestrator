@@ -1,0 +1,47 @@
+# Proposed configuration. Profile aliases refer to private connection settings.
+version = 1
+name = "fix-duplicate-imports"
+
+[bindings]
+lead = "profile_a"
+investigator = "profile_b"
+tester = "profile_c"
+implementer = "profile_d"
+verifier = "profile_b"
+
+[workflow]
+lead = "lead"
+max_parallel = 2
+timeout_seconds = 600
+output = "verify"
+
+[tasks.divide]
+agent = "lead"
+inputs = ["run.issue", "run.snapshot"]
+prompt = "Give each named slot a focused brief and a testable completion criterion."
+slots = ["trace", "reproduce"]
+max_brief_bytes = 1024
+
+[tasks.trace]
+agent = "investigator"
+depends_on = ["divide"]
+inputs = ["run.snapshot", "divide.trace"]
+prompt = "Return the duplicate insertion path with evidence."
+
+[tasks.reproduce]
+agent = "tester"
+depends_on = ["divide"]
+inputs = ["run.snapshot", "divide.reproduce"]
+prompt = "Return a failing regression test and observed output."
+
+[tasks.fix]
+agent = "implementer"
+depends_on = ["trace", "reproduce"]
+inputs = ["run.snapshot", "trace.output", "reproduce.output"]
+prompt = "Return a minimal patch against the supplied revision."
+
+[tasks.verify]
+agent = "verifier"
+depends_on = ["fix", "reproduce"]
+inputs = ["run.snapshot", "fix.output", "reproduce.output"]
+prompt = "Check the patch against the regression test and report evidence or a blocker."

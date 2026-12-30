@@ -1,0 +1,14 @@
+# Build artifacts
+target/
+**/target/
+
+# Local OAuth tokens, state, and logs — NEVER commit
+.state/
+**/.state/
+*.token
+*.token.*
+*.cred
+*.cred.*
+auth*.json
+*.env
+.env

@@ -1,0 +1,42 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Project: harness — programmable, subscription-first, heterogeneous agentic coding harness in Rust.
+
+  Fixed V1 constraints:
+  - Language/architecture: Rust 2024, modular monolith (Lean 4 formal verification later).
+  - Account model: single-user, multi-account (not multi-tenant SaaS); data model keeps explicit tenant/owner boundaries.
+  - Target deployment: headless old laptop (broken display) — keep dependencies, compile footprint, and tooling minimal.
+  - Core differentiator: deterministic, user-programmed TOML workflows + quota/policy enforcement. No LLM-generated workflows or autonomous model selection in V1.
+  - Original architecture — do not copy Codex or Claude Code designs.
+
+  Current phase:
+  - Pre-implementation R01/R02 validation (provider auth, entitlements, model discovery, quota observability). Do not freeze architecture or scaffold the Cargo workspace until R01/R02 findings are recorded.
+
+  Repository authority:
+  - research/ = raw evidence & spikes
+  - docs/adr/ = one-page architecture decision records (why X over Y)
+  - openspec/specs/ = canonical source of truth
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
