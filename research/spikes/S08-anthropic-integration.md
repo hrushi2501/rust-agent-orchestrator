@@ -11,7 +11,7 @@
 
 ## 2. Assumptions Being Tested
 
-- **A05** — Third-party Claude subscription integration legitimacy for public OSS `harness`.
+- **A05** — Third-party Claude subscription integration legitimacy for public OSS `bifrost`.
 - **A06** — System-prompt enforceability & leak audit in `claude -p`.
 - **A09** — Subscription rate-limit observability (exact CLI `stream-json` schema vs `statusline`).
 - **A12** — Shared `five_hour`/`seven_day` + model-family weekly buckets (`seven_day_opus`, `seven_day_sonnet`, Fable key).
@@ -28,7 +28,7 @@
 - `https://code.claude.com/docs/en/agent-sdk/overview.md` , `python.md` , `typescript.md` , `modifying-system-prompts.md`
 - `https://code.claude.com/docs/en/authentication.md` , `headless.md` , `model-config.md` , `statusline.md` , `errors.md` , `env-vars.md`
 - `https://support.claude.com/en/articles/13189465-log-in-to-your-claude-account` , `12429409` , `11647753` , `11145838`
-- Worker report: [anthropic/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/anthropic/research.md)
+- Worker report: [anthropic/research.md](anthropic/research.md)
 
 ## 4. Prerequisites
 
@@ -97,7 +97,7 @@
 ## 12. Expected Architecture Impact
 
 - Decides whether Anthropic consumer subscription (`claude -p`) is included in V1 (`A05`), dropped in favor of raw Messages API (`ANTHROPIC_API_KEY` / WIF), or offered only as an opt-in "bring-your-own-CLI" experimental adapter with explicit risk warnings.
-- Fixes exact normalization logic (`0.0–1.0` vs `0–100`, snake_case vs camelCase) for `harness-providers/anthropic`.
+- Fixes exact normalization logic (`0.0–1.0` vs `0–100`, snake_case vs camelCase) for `bifrost-providers/anthropic`.
 
 ## 13. Alternative Approach if Unsuccessful
 

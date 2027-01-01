@@ -29,7 +29,7 @@
 - Linux `prctl(2)` / Landlock / `bubblewrap`: `https://man7.org/linux/man-pages/man2/prctl.2.html` , `https://docs.kernel.org/userspace-api/landlock.html` , `https://github.com/containers/bubblewrap`
 - SQLite WAL / transactions / corruption: `https://www.sqlite.org/wal.html` , `https://www.sqlite.org/lang_transaction.html` , `https://www.sqlite.org/howtocorrupt.html`
 - Git worktree: `https://git-scm.com/docs/git-worktree`
-- Worker reports: [account-isolation/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/account-isolation/research.md) , [google/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/google/research.md) , [anthropic/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/anthropic/research.md) , [openai/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/openai/research.md)
+- Worker reports: [account-isolation/research.md](account-isolation/research.md) , [google/research.md](google/research.md) , [anthropic/research.md](anthropic/research.md) , [openai/research.md](openai/research.md)
 
 ## 4. Prerequisites
 

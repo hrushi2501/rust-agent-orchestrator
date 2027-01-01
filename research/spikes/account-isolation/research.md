@@ -39,9 +39,9 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 
 ## Primary Standards & Reference Matrix (Structured Evidence Log)
 
-> **Evidence Note:** Every row below records a documented standard, official manual, or repository fact (`E1`) distinct from `harness` design hypotheses (`E0`).
+> **Evidence Note:** Every row below records a documented standard, official manual, or repository fact (`E1`) distinct from `bifrost` design hypotheses (`E0`).
 
-| # | Finding / Capability | Official Source URL | Relevant Section | Accessed | Version Req. | Evidence | State | Implications for `harness` | Remaining Unknowns |
+| # | Finding / Capability | Official Source URL | Relevant Section | Accessed | Version Req. | Evidence | State | Implications for `bifrost` | Remaining Unknowns |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | Public clients must use PKCE (`S256`) for auth code flows; refresh tokens for public clients must be sender-constrained or rotated; reuse detection revokes token family | https://www.rfc-editor.org/rfc/rfc9700 | BCP 240; §2.1.1, §2.2.2, §4.14 | 2026-12-21 | Published Jan 2025 | `E1` | `DOCUMENTED` | Refresh token races across concurrent processes risk **entire session revocation**. Requires cross-process single-flight locking + atomic persist. | Whether each target provider implements a rotation grace window or immediate family revocation. |
 | 2 | Native apps must use external user-agents + PKCE; loopback redirects must use IP literals (`127.0.0.1` / `[::1]`) and allow dynamic ephemeral ports | https://www.rfc-editor.org/rfc/rfc8252 | BCP 212; §7.3 (Loopback Interface Redirection) | 2026-12-21 | Published Oct 2017 | `E1` | `DOCUMENTED` | Headless SSH login can use SSH port forwarding to loopback literal (if provider allows dynamic port) or Device Flow; avoid `localhost` string. | Which providers accept arbitrary loopback ports vs fixed redirect URIs. |
@@ -54,9 +54,9 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 | 9 | Secret Service API uses D-Bus (`org.freedesktop.secrets`); locked collections return `org.freedesktop.Secret.Prompt` object path | https://specifications.freedesktop.org/secret-service/latest/ | `Service.OpenSession`, `Service.Unlock`, `Prompt` | 2026-12-21 | Spec latest | `E1` | `CONDITIONAL` | Fails or hangs on headless Linux when no desktop keyring daemon is running or collection is locked without PAM unlock / TUI prompt handler. Optional backend only, never mandatory. | Whether user's headless laptop runs `gnome-keyring`/PAM unlock or no D-Bus session bus at all. |
 | 10 | `age` file encryption format uses X25519 / scrypt, HKDF-SHA-256, and chunked ChaCha20-Poly1305 AEAD (`STREAM`) | https://c2sp.org/age | Core Format Spec (Recipients, `scrypt`, Payload) | 2026-12-21 | v1 | `E1` | `DOCUMENTED` | Simple, minimal-dependency encrypted-at-rest vault candidate for headless Linux (`0700` dir, `0600` file), though passphrase unlock vs unattended boot trade-off remains. (Note: `age` specifies 96-bit ChaCha20-Poly1305 in `STREAM`, distinct from standalone XChaCha20-Poly1305.) | Passphrase/key-unseal UX on reboot for headless deployment. |
 | 11 | Rust `zeroize` uses volatile writes + optimization barriers, but cannot erase copies paged to **swap** or written to **core dumps**; Linux `prctl(PR_SET_DUMPABLE, 0)` disables core dumps | https://docs.rs/zeroize/latest/zeroize/ ; https://man7.org/linux/man-pages/man2/prctl.2.html | Crate docs; `PR_SET_DUMPABLE` | 2026-12-21 | Current Linux / Rust | `E1` | `DOCUMENTED` | Pair in-memory zeroization with `PR_SET_DUMPABLE=0` (and consider `mlock` for KEK/master key), while recognizing `swap`/hibernation/kernel memory remain OS-level assumptions. | Whether target laptop uses encrypted swap or no swap (`swapoff`). |
-| 12 | SQLite WAL allows concurrent readers + single writer on **same host only** (uses `-shm`); incompatible with NFS/SMB; `synchronous=NORMAL` is crash-safe in WAL but can roll back last commits on OS power loss (`FULL` syncs every commit) | https://www.sqlite.org/wal.html ; https://www.sqlite.org/pragma.html | Overview, Same-Host/Shm, Checkpointing, `PRAGMA synchronous` | 2026-12-21 | SQLite 3.7+ | `E1` | `DOCUMENTED` | Viable for headless single-host `harness` ledger on local disk. Must monitor checkpoint starvation from long-lived readers. For hard durability of quota reservations across power loss, evaluate `synchronous=FULL` vs `NORMAL`. | Target laptop filesystem (ext4/btrfs/f2fs) fsync latency and power-loss requirements. |
+| 12 | SQLite WAL allows concurrent readers + single writer on **same host only** (uses `-shm`); incompatible with NFS/SMB; `synchronous=NORMAL` is crash-safe in WAL but can roll back last commits on OS power loss (`FULL` syncs every commit) | https://www.sqlite.org/wal.html ; https://www.sqlite.org/pragma.html | Overview, Same-Host/Shm, Checkpointing, `PRAGMA synchronous` | 2026-12-21 | SQLite 3.7+ | `E1` | `DOCUMENTED` | Viable for headless single-host `bifrost` ledger on local disk. Must monitor checkpoint starvation from long-lived readers. For hard durability of quota reservations across power loss, evaluate `synchronous=FULL` vs `NORMAL`. | Target laptop filesystem (ext4/btrfs/f2fs) fsync latency and power-loss requirements. |
 | 13 | Default `BEGIN` (`DEFERRED`) upgrading read->write triggers immediate `SQLITE_BUSY` / `SQLITE_BUSY_SNAPSHOT`, **ignoring `busy_timeout`**; `BEGIN IMMEDIATE` acquires `RESERVED` lock upfront and **respects `busy_timeout`** | https://www.sqlite.org/lang_transaction.html ; https://www.sqlite.org/isolation.html | Deferred/Immediate/Exclusive; Snapshot Isolation | 2026-12-21 | SQLite 3.x | `E1` | `DOCUMENTED` | **Mandatory rule:** All reservation/ledger write transactions must use `BEGIN IMMEDIATE` (or single-statement atomic `UPDATE ... RETURNING`) with `PRAGMA busy_timeout`. | Expected write contention profile under parallel workflows/subagents on old CPU/SSD. |
-| 14 | POSIX advisory locks are dropped process-wide on **any** `close()` of an FD referencing the same inode, and carrying open DB connections across `fork()` risks corruption | https://www.sqlite.org/howtocorrupt.html | §2.2 (POSIX advisory locking) & separate `fork()` section | 2026-12-21 | POSIX / Linux | `E1` | `DOCUMENTED` | Never share SQLite connections across `fork()`, and never let arbitrary code in the `harness` process open/close the DB file directly. Keep single-process daemon ownership. | None at SQLite level. |
+| 14 | POSIX advisory locks are dropped process-wide on **any** `close()` of an FD referencing the same inode, and carrying open DB connections across `fork()` risks corruption | https://www.sqlite.org/howtocorrupt.html | §2.2 (POSIX advisory locking) & separate `fork()` section | 2026-12-21 | POSIX / Linux | `E1` | `DOCUMENTED` | Never share SQLite connections across `fork()`, and never let arbitrary code in the `bifrost` process open/close the DB file directly. Keep single-process daemon ownership. | None at SQLite level. |
 | 15 | HTTP `429 Too Many Requests` signals rate limiting and may include `Retry-After`; `Retry-After` accepts delay-seconds (integer) or HTTP-date (GMT) | https://www.rfc-editor.org/rfc/rfc6585 ; https://www.rfc-editor.org/rfc/rfc9110 | RFC 6585 §4; RFC 9110 §10.2.3 | 2026-12-21 | RFC 6585 (2012), RFC 9110 (2022) | `E1` | `DOCUMENTED` | Parse both `Retry-After` syntaxes; normalize to monotonic deadline using local clock + optional HTTP `Date` skew check. RFC 6585 does not standardize bucket identity or quota scope. | Provider-specific non-standard headers (e.g., reset epoch/ISO formats). |
 | 16 | Exponential backoff without jitter causes synchronized thundering herds; Full/Equal/Decorrelated Jitter break synchronization | https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/ | Marc Brooker (2015) — Full, Equal, Decorrelated Jitter | 2026-12-21 | Architecture pattern | `E1` | `DOCUMENTED` | Apply jitter to retryable transient failures (5xx / un-hinted 429); **do not** retry before a provider-reported `Retry-After` / reset deadline. | Optimal cap and max-retry bounds per provider. |
 | 17 | `git worktree` shares `.git/objects`, refs, `.git/config`, and `.git/hooks` across linked worktrees | https://git-scm.com/docs/git-worktree | Description / Shared repository internals | 2026-12-21 | Git modern | `E1` | `DOCUMENTED` | **`git worktree` is NOT a security sandbox.** An agent with write access to the shared `.git/` dir can tamper with hooks/config and affect other worktrees or host git runs. | Whether full isolated clones or read-only/unmounted `.git/hooks` via `bwrap` are needed per threat model. |
@@ -71,7 +71,7 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 
 ### Comparative Open-Source Orchestration References (Do Not Copy — Lessons Only)
 
-| System | Repo / Source | Verified Credential & Isolation Pattern (`E1`, 2026-12-21) | Key Architectural Lesson for `harness` |
+| System | Repo / Source | Verified Credential & Isolation Pattern (`E1`, 2026-12-21) | Key Architectural Lesson for `bifrost` |
 |---|---|---|---|
 | **OpenAI Codex** | https://github.com/openai/codex ; https://learn.chatgpt.com/docs/app-server | Centralizes state in `CODEX_HOME` (default `~/.codex/`: `config.toml`, `auth.json`); supports JSON-RPC/WebSocket `app-server` and `codex sandbox --permission-profile`. | External CLI backends store config+auth in a single root env var (`CODEX_HOME`); overriding it per account is essential to avoid colliding `auth.json` files. |
 | **OpenCode** | https://github.com/anomalyco/opencode (formerly `sst/opencode`); https://opencode.ai/ | Multi-provider via `/connect` + API/OAuth config; separates `build` (full access) vs `plan` (read-only) agents and isolates subagent context windows. | Context/role isolation (`plan` vs `build`) is distinct from OS credential isolation; multi-auth profile switching needs explicit binding per task rather than ambient global active profile. |
@@ -147,8 +147,8 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 | Capability Axis | Examples of Explicit Variant / Unsupported Representation |
 |---|---|
 | `AuthMechanism` | `NativeOAuthPkce` \| `NativeOAuthDeviceFlow` \| `ManagedSubprocessSession` \| `ApiKeyExplicit` \| `Restricted/Unsupported` |
-| `TokenStorageOwner` | `HarnessVault` \| `ExternalCliOwnedDir` (cannot zeroize or inspect directly!) \| `ExternalDaemon` |
-| `RefreshControl` | `HarnessSingleFlight` \| `DelegatedToRuntime` \| `InteractiveReauthOnly` |
+| `TokenStorageOwner` | `BifrostVault` \| `ExternalCliOwnedDir` (cannot zeroize or inspect directly!) \| `ExternalDaemon` |
+| `RefreshControl` | `BifrostSingleFlight` \| `DelegatedToRuntime` \| `InteractiveReauthOnly` |
 | `IdentityStability` | `OidcSubAndIssuer` \| `ProviderAccountId` \| `CliLabelOnly` \| `Unknown` |
 | `ConcurrencyIsolation` | `FullInProcessPool` \| `IsolatedEnvAndDir` \| `SingleAccountPerHost` \| `Unverified` |
 | `HeadlessLoginSupport` | `DeviceFlow` \| `LoopbackViaSshForward` \| `ManualCodePaste` \| `RequiresGui` |
@@ -157,10 +157,10 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 | `PolicyPermitted` | `Permitted` \| `Conditional` \| `Restricted` (e.g., **A05**) \| `Prohibited` |
 
 ### 7. Shared Subscription Quota Buckets (**A12**)
-- **Fact (`E0` / `E1`):** Assumption **A12** ("models in one provider have independent quotas") is expected to be false in general. Providers commonly meter models across **hierarchical or DAG relationships** (e.g., a model consuming from both a model-specific bucket, a shared "reasoning/flagship" model-group bucket, an account-wide rolling 5-hour bucket, AND an account-wide weekly bucket; or a local `harness` concurrency cap overlapping with a provider RPM/TPM limit).
+- **Fact (`E0` / `E1`):** Assumption **A12** ("models in one provider have independent quotas") is expected to be false in general. Providers commonly meter models across **hierarchical or DAG relationships** (e.g., a model consuming from both a model-specific bucket, a shared "reasoning/flagship" model-group bucket, an account-wide rolling 5-hour bucket, AND an account-wide weekly bucket; or a local `bifrost` concurrency cap overlapping with a provider RPM/TPM limit).
 - **Hypothesis (`E0`) — DAG model instead of flat map:**
   - `model_id` (within `provider_kind`, `account_id`) maps to a **set** of `bucket_id`s via `bucket_bindings(account_id, model_id, bucket_id, weight_kind)`.
-  - `bucket_id` carries `{ scope: Account | Workspace | ModelGroup | Model | LocalHarness, window: Rolling(dur) | Fixed(start, end) | Concurrent | Rate(RPM/TPM) | Monetary, unit: Percent | Tokens | Requests | Credits | Slots | Unknown, source: ProviderReported | LocalLedger | HeuristicEstimate }`.
+  - `bucket_id` carries `{ scope: Account | Workspace | ModelGroup | Model | LocalBifrost, window: Rolling(dur) | Fixed(start, end) | Concurrent | Rate(RPM/TPM) | Monetary, unit: Percent | Tokens | Requests | Credits | Slots | Unknown, source: ProviderReported | LocalLedger | HeuristicEstimate }`.
   - **Cross-client coupling (A10):** If native OAuth and Codex app-server draw from the same backend account bucket, both must bind to the **same canonical `bucket_id`**, otherwise concurrent tasks double-spend the bucket. Must be verified in **R02 / S01–S06** before hard-coding mappings.
   - **Do not assume linear mapping:** Never convert `N tokens -> P% subscription quota` unless officially documented and empirically verified for that exact bucket/plan.
 
@@ -186,19 +186,19 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 ### 10. Observable Quota vs. Estimated Consumption
 - **Strict data-layer separation (Hypothesis `E0`):** Never overwrite or blend these three provenance tiers in a single mutable integer column:
   1. **Provider-Reported Fact (`provider_observations`):** Immutable append-only observations with raw redacted payload hash, source (`codex_rpc`, `agy_usage_json`, `http_429_header`, etc.), timestamp, and unit.
-  2. **Local Accounting Ledger (`local_ledger_events`):** Exact records of what *this `harness` instance* submitted, held, settled, or released (counts, local tokens reported by provider response, wall-clock duration, active slots).
+  2. **Local Accounting Ledger (`local_ledger_events`):** Exact records of what *this `bifrost` instance* submitted, held, settled, or released (counts, local tokens reported by provider response, wall-clock duration, active slots).
   3. **Heuristic Estimate (`estimated_impact`):** Optional speculative pre-call estimate (e.g., worst-case token upper bound from prompt byte size) tagged `confidence = Heuristic`, **never** persisted as a provider fact or mixed into `remaining_percent`.
 - **Reconciliation rule:** Effective admission view computes both `provider_view` (e.g., `observed_remaining - sum(in_flight_holds_since_observed_at)`) and `local_view` (hard local budget caps), exposing uncertainty transparently whenever `provider_view` mixes incompatible units (e.g., percent bucket vs local token hold).
 
 ### 11. Locally Enforceable Budgets vs. Provider-Side Limits (**A13** — Exact Lean 4 Boundary)
 - **Fundamental impossibility (`E1` boundary for A13):** A local harness **cannot** prove globally that a provider account will never overshoot a subscription limit, because:
-  1. Out-of-band actors (browser UI, mobile app, IDE plugin, another laptop) can consume the same account concurrently without notifying `harness`.
+  1. Out-of-band actors (browser UI, mobile app, IDE plugin, another laptop) can consume the same account concurrently without notifying `bifrost`.
   2. Provider metering is opaque, asynchronous/eventually consistent, or hidden.
   3. Inference token consumption is only known *after* streaming finishes (and provider abort may lag billing).
   4. External agentic CLIs (Codex, ACP, etc.) may execute multi-turn internal tool loops consuming unknown extra calls after a single admission check.
 - **Exact Formal Verification Boundary (Candidate Lean 4 Scope vs. Trusted Computing Base):**
 
-| Provable in Lean 4 (Closed Model of `harness` Core) | Outside Lean 4 (Assumed / Trusted / Best-Effort Boundary) |
+| Provable in Lean 4 (Closed Model of `bifrost` Core) | Outside Lean 4 (Assumed / Trusted / Best-Effort Boundary) |
 |---|---|
 | Monotonicity & non-oversubscription of **local** ledger budgets (`Σ active_holds + Σ settled ≤ cap`). | Actual provider-side billing/quota accounting & out-of-band usage. |
 | Admission guard soundness: `Transition(Dispatch)` **cannot** fire unless conjunctive check over current state snapshot passes (`Fresh ∧ ≥ threshold`, `active_slots < max`, `billing_mode == Allowed`, `approval_token` valid). | Faithfulness/freshness of provider's reported quota snapshot & clock accuracy. |
@@ -276,7 +276,7 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 - **High-risk failure mode:** A user believes they are using a flat-rate subscription, but an ambient `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, or `GOOGLE_APPLICATION_CREDENTIALS` in the shell/service env causes an SDK or CLI subprocess to silently route requests to pay-as-you-go API billing!
 - **Hypothesis (`E0`) — Hard defense-in-depth:**
   1. **Explicit `BillingMode` enum (no default fallback):** Every account and workflow step explicitly declares `Subscription` | `PaidApiKey` | `FreeTier` | `EnterpriseSeat`. `BillingMode::Unknown` is **blocked**.
-  2. **Mandatory env denylist + allowlist-only spawn:** Because `harness` uses `env_clear()`, ambient API keys are **never inherited**. Additionally assert at runtime before dispatch that none of `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT`, `VERTEX_*`, `AWS_*`, `AZURE_OPENAI_*` (and provider-specific equivalents discovered in R01) are present unless the step explicitly declares `PaidApiKey` with matching account binding.
+  2. **Mandatory env denylist + allowlist-only spawn:** Because `bifrost` uses `env_clear()`, ambient API keys are **never inherited**. Additionally assert at runtime before dispatch that none of `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT`, `VERTEX_*`, `AWS_*`, `AZURE_OPENAI_*` (and provider-specific equivalents discovered in R01) are present unless the step explicitly declares `PaidApiKey` with matching account binding.
   3. **Hard endpoint & auth-header binding:** Adapter checks destination base URL against an explicit allowlist for the selected `BillingMode` (prevents `*_BASE_URL` or proxy hijacking).
   4. **No fallback edges:** Paid API accounts are excluded from subscription retry/fallback candidate sets completely; crossing `Subscription -> PaidApiKey` requires explicit human authorization (Scenario H).
 - **External CLI caveat:** An external binary (e.g., Codex/Claude/agy) with its own saved config file could still hold an API key inside *its* config — hence the isolated per-account config dir requirement (Section 5).
@@ -291,7 +291,7 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 - **OS Isolation Limits (`E1` facts):**
   - **`git worktree` != sandbox** (`git-scm.com/docs/git-worktree`): Shares `.git/objects`, refs, `.git/config`, `.git/hooks`. Write access to shared `.git` allows hook injection affecting host/other worktrees.
   - **Minimum viable Linux hardening stack for external CLIs (to probe on target laptop):** `env_clear()` + isolated dir -> `systemd-run --user` (cgroup limits & kill) -> `bwrap` (mount/PID/net namespaces, read-only root, bind only target worktree, hide host `$HOME` & `.git/hooks`) and/or **Landlock** (FS >= Linux 5.13, TCP net >= 6.7).
-  - **Honest limit:** Within the same Linux UID without namespaces/Landlock/separate UIDs, a subprocess running arbitrary shell commands can bypass `harness`'s application-layer policy completely.
+  - **Honest limit:** Within the same Linux UID without namespaces/Landlock/separate UIDs, a subprocess running arbitrary shell commands can bypass `bifrost`'s application-layer policy completely.
 
 ### 19. Restrictions on Switching Accounts to Avoid Provider Limits
 - **Official policy reality (`E1`):** OpenAI, Anthropic, and Google terms do not state a single universal numeric cap on owning separate accounts (e.g., work vs. personal), **but all prohibit circumventing rate limits/restrictions or credential sharing**, and Anthropic/Google community/term enforcement flags automated subscription rotation/pooling for limit evasion (Table rows 23–25).
@@ -311,14 +311,14 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 
 | Scenario | Short Description | Classification | Primary Enforcement Point |
 |---|---|---|---|
-| **A** | Do not use Astra when applicable remaining quota < 40% | **ENFORCEABLE AT ADMISSION TIME** *(conditional on `E1`/`E2` observability)* | `harness` admission gate (`BEGIN IMMEDIATE`) before dispatch |
+| **A** | Do not use Astra when applicable remaining quota < 40% | **ENFORCEABLE AT ADMISSION TIME** *(conditional on `E1`/`E2` observability)* | `bifrost` admission gate (`BEGIN IMMEDIATE`) before dispatch |
 | **B** | Do not use Opus when applicable remaining quota < 50%, unless explicitly approved | **ENFORCEABLE AT ADMISSION TIME** *(conditional on observability + **A05** policy)* | Admission gate + signed/durable scoped approval record |
-| **C** | Allow at most two concurrent Helium agents | **STRICTLY ENFORCEABLE** *(locally by `harness`; OS-verified teardown)* | SQLite `BEGIN IMMEDIATE` lease/slot table + cgroup death check |
+| **C** | Allow at most two concurrent Helium agents | **STRICTLY ENFORCEABLE** *(locally by `bifrost`; OS-verified teardown)* | SQLite `BEGIN IMMEDIATE` lease/slot table + cgroup death check |
 | **D** | Never silently consume paid API credits | **STRICTLY ENFORCEABLE** *(for native adapters w/o server-side overage)* / **BEST-EFFORT** *(external CLIs & server-side overage toggles — see Cross-Worker Integration Notes)* | Typed `BillingMode`, `env_clear()`, denylist, endpoint allowlist, isolated config dir |
 | **E** | Block premium-model execution when required quota is unknown or stale | **STRICTLY ENFORCEABLE** | Admission gate checking observation state lattice (`Fresh` only) |
 | **F** | Pause execution until a provider-reported reset time | **ENFORCEABLE AT ADMISSION TIME** *(depends on provider returning reset time; clock skew caveats)* | Persisted `paused_until_utc` + monotonic deadline scheduler |
 | **G** | Prevent concurrent workflows from oversubscribing locally controlled budgets | **STRICTLY ENFORCEABLE** *(local ledger; not external spend)* | SQLite WAL + `BEGIN IMMEDIATE` atomic hold/settle/release + `Unknown` conservative hold |
-| **H** | Require explicit authorization before switching models, accounts, or billing modes when unavailable | **STRICTLY ENFORCEABLE** *(inside `harness` state machine)* | Transition guard requiring `ExplicitAuthGrant` bound to transition tuple |
+| **H** | Require explicit authorization before switching models, accounts, or billing modes when unavailable | **STRICTLY ENFORCEABLE** *(inside `bifrost` state machine)* | Transition guard requiring `ExplicitAuthGrant` bound to transition tuple |
 | **I** | Prevent one account/workspace from accessing another's credentials, artifacts, or unauthorized data | **BEST-EFFORT** *(same-UID without OS sandbox)* / **CONDITIONAL** *(with `bwrap`/Landlock + strict staging)* / **NOT SUPPORTED** *(e.g., Anthropic keyless Console profiles under `CLAUDE_CONFIG_DIR` alone, #8)* | Policy provenance guard + isolated dirs/pools + OS namespaces/Landlock |
 
 ---
@@ -344,16 +344,16 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 - **4. Remaining unknowns:** Permitted Anthropic integration path & quota visibility (**A05**, **A09**); approval UX on headless SSH (CLI command / signal vs IPC).
 
 #### Scenario C: Allow at most two concurrent Helium agents
-- **Classification:** `STRICTLY ENFORCEABLE` *(for `harness`-launched Helium agents on one host; **not** against external manual launches outside `harness`)*
-- **1. Enforcement point:** SQLite `BEGIN IMMEDIATE` slot acquisition on `(scope = LocalHarness, bucket_id = "helium_concurrency", cap = 2)` using atomic count or slot rows (`slot_idx IN (0, 1)` with `UNIQUE(bucket_id, slot_idx)`).
+- **Classification:** `STRICTLY ENFORCEABLE` *(for `bifrost`-launched Helium agents on one host; **not** against external manual launches outside `bifrost`)*
+- **1. Enforcement point:** SQLite `BEGIN IMMEDIATE` slot acquisition on `(scope = LocalBifrost, bucket_id = "helium_concurrency", cap = 2)` using atomic count or slot rows (`slot_idx IN (0, 1)` with `UNIQUE(bucket_id, slot_idx)`).
 - **2. Lean 4 vs. External/OS/Provider guarantees:**
   - *Lean 4:* Proves `count(active_leases("helium")) <= 2` is an invariant of every valid ledger transition, and no lease is acquired without a free slot.
-  - *OS/External:* Guarantee that a *released* slot truly corresponds to a **terminated** process depends on OS cgroup/PID-tree termination (`systemd-run` / `setpgid` + `SIGKILL` verification). If `harness` crashes and restarts, orphan detection must confirm process death before freeing the slot!
+  - *OS/External:* Guarantee that a *released* slot truly corresponds to a **terminated** process depends on OS cgroup/PID-tree termination (`systemd-run` / `setpgid` + `SIGKILL` verification). If `bifrost` crashes and restarts, orphan detection must confirm process death before freeing the slot!
 - **3. Edge cases / failure modes:** Hung subprocess ignores `SIGTERM`; releasing slot on HTTP timeout while CLI subprocess is still running (3rd agent spawns!); SQLite WAL power-loss rollback if `synchronous=NORMAL` (prefer `FULL` or boot-time reconciliation scan of active cgroups); cross-host launches are out of scope (single-host V1).
 - **4. Remaining unknowns:** How Antigravity ACP maps "agents" vs "sessions" vs background sub-calls (**A03**); whether the provider enforces its own hidden lower concurrency cap.
 
 #### Scenario D: Never silently consume paid API credits
-- **Classification:** `STRICTLY ENFORCEABLE` *(for native `harness` HTTP adapters w/o server-side overage)* | `BEST-EFFORT` *(for opaque external CLI binaries & server-side overage toggles — see Cross-Worker Integration Notes)*
+- **Classification:** `STRICTLY ENFORCEABLE` *(for native `bifrost` HTTP adapters w/o server-side overage)* | `BEST-EFFORT` *(for opaque external CLI binaries & server-side overage toggles — see Cross-Worker Integration Notes)*
 - **1. Enforcement point:** Multi-layer gate: (a) explicit `BillingMode` enum on account & workflow step (`Subscription` only by default; `Unknown` rejected); (b) `env_clear()` + explicit paid-API env var denylist assertion; (c) hard base-URL/endpoint allowlist per `BillingMode`; (d) isolated per-account config dir so external CLI cannot read host `~/.config` API keys; (e) zero automatic fallback edges to `PaidApiKey` accounts.
 - **2. Lean 4 vs. External/OS/Provider guarantees:**
   - *Lean 4:* Proves no transition dispatches a step with `step.allowed_billing_modes` disjoint from `account.billing_mode`, and no fallback transition widens `billing_mode`.
@@ -380,7 +380,7 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 - **4. Remaining unknowns:** Which providers expose exact reset timestamps in both direct inference and CLI/RPC outputs (**A09**, **A10**, **A11**).
 
 #### Scenario G: Prevent concurrent workflows from oversubscribing locally controlled budgets
-- **Classification:** `STRICTLY ENFORCEABLE` *(for budgets solely controlled by this `harness` SQLite ledger on one host)*
+- **Classification:** `STRICTLY ENFORCEABLE` *(for budgets solely controlled by this `bifrost` SQLite ledger on one host)*
 - **1. Enforcement point:** Atomic `BEGIN IMMEDIATE` reservation (`hold -> settle / settle_partial / release / unknown`) with `UNIQUE` idempotency key and conservative `Unknown` accounting on crash/ambiguity.
 - **2. Lean 4 vs. External/OS/Provider guarantees:**
   - *Lean 4:* Proves the core invariant `∀ budget b: Σ(held) + Σ(settled) + Σ(unknown_kept) <= b.limit` across all interleaved concurrency schedules (serializable via `BEGIN IMMEDIATE`).
@@ -389,17 +389,17 @@ Cross-cutting touchpoints: **A01/A02/A03** (auth & protocol capability variance)
 - **4. Remaining unknowns:** Latency/throughput of `synchronous=FULL` vs `NORMAL` under parallel workflows on the target old laptop's SSD/HDD (**S10** benchmark).
 
 #### Scenario H: Require explicit authorization before switching models, accounts, or billing modes when a requested resource becomes unavailable
-- **Classification:** `STRICTLY ENFORCEABLE` *(inside `harness` deterministic scheduler/state machine)*
+- **Classification:** `STRICTLY ENFORCEABLE` *(inside `bifrost` deterministic scheduler/state machine)*
 - **1. Enforcement point:** Orchestrator transition guard on fallback/retry edges: changing any of `(model_id, account_id, billing_mode)` from the step's pinned binding is **prohibited** unless a valid `ExplicitAuthGrant` matches the exact `(from_binding, to_binding, reason, scope, expiry)`.
 - **2. Lean 4 vs. External/OS/Provider guarantees:**
   - *Lean 4:* Proves no transition mutates `(model_id, account_id, billing_mode)` without an `ExplicitAuthGrant` witness, and no automatic retry loop targets a different account or model (also enforces Section 19 anti-evasion rule!).
-  - *External:* Cannot prevent an external provider backend from transparently routing/downgrading a model alias server-side (e.g., silent fallback from flagship to smaller model) unless response metadata exposes the actually served model ID and `harness` audits it post-call!
+  - *External:* Cannot prevent an external provider backend from transparently routing/downgrading a model alias server-side (e.g., silent fallback from flagship to smaller model) unless response metadata exposes the actually served model ID and `bifrost` audits it post-call!
 - **3. Edge cases / failure modes:** Provider model alias silently redirects to a different model; user approves switching model A->B for *this* step, must not leak to subsequent steps; switching account A->B must re-run workspace confidentiality allowlist (Section 16) — approval alone shouldn't bypass an explicit workspace `deny`!
 - **4. Remaining unknowns:** Whether providers report the exact resolved `served_model_id` in OAuth/Codex/ACP responses.
 
 #### Scenario I: Prevent one account or workspace from accessing another account's credentials, artifacts, or unauthorized data
 - **Classification:** `BEST-EFFORT` *(same-UID host without OS sandboxing)* | `CONDITIONAL` *(with `bwrap` mount/PID/net namespaces and/or Landlock + strict staging — `REQUIRES EXPERIMENT` for **S09** / **S06**)* | `NOT SUPPORTED` *(e.g., Anthropic keyless Console profiles under `CLAUDE_CONFIG_DIR` alone, #8)*
-- **1. Enforcement point:** Defense-in-depth: (a) explicit `inputs` + artifact provenance check in `harness` policy engine; (b) isolated per-account HTTP pools, `env_clear()`, isolated config/temp dirs (`0700`/`0600`), scrubbed Git env; (c) OS-level sandboxing (`bwrap` / Landlock) hiding host `$HOME`, other accounts' vaults/runtime dirs, `/proc` sibling envs, and `.git/hooks`.
+- **1. Enforcement point:** Defense-in-depth: (a) explicit `inputs` + artifact provenance check in `bifrost` policy engine; (b) isolated per-account HTTP pools, `env_clear()`, isolated config/temp dirs (`0700`/`0600`), scrubbed Git env; (c) OS-level sandboxing (`bwrap` / Landlock) hiding host `$HOME`, other accounts' vaults/runtime dirs, `/proc` sibling envs, and `.git/hooks`.
 - **2. Lean 4 vs. External/OS/Provider guarantees:**
   - *Lean 4:* Proves the **orchestrator** never passes an artifact/credential handle whose `(tenant_id, workspace_id, account_id)` violates policy into a request/spawn command descriptor.
   - *OS/Kernel:* Actual isolation of arbitrary shell commands executed by an agentic CLI depends entirely on Linux kernel namespaces (`bwrap`), Landlock LSM, separate UIDs, or VMs. **Without OS isolation, same-UID subprocesses can read anything the user owns** (and `git worktree` shares `.git/`!).
@@ -429,7 +429,7 @@ Synthesizing findings posted after initial drafting (for coordinator reconciliat
 - **Scenario D (silent paid credit consumption) — concrete provider gaps beyond env stripping:**
   - *OpenAI (#7):* Personal ChatGPT plans can consume **purchased ChatGPT credits** via a web-side global toggle with no client API to inspect it.
   - *Google (#6):* `useG1Credits` defaults `false` (consumer only; does not govern Workspace/GCP Prepay Cloud credits).
-  - *Anthropic (#8):* `ANTHROPIC_API_KEY` overrides subscription OAuth in `-p`; **Fable in `-p`/SDK silently bills usage credits without asking**; no CLI flag disables web-side overage credits. Therefore **D is strictly enforceable only for `harness`-owned native paths without server-side overage**, and **`BEST-EFFORT`** for opaque subscription CLIs.
+  - *Anthropic (#8):* `ANTHROPIC_API_KEY` overrides subscription OAuth in `-p`; **Fable in `-p`/SDK silently bills usage credits without asking**; no CLI flag disables web-side overage credits. Therefore **D is strictly enforceable only for `bifrost`-owned native paths without server-side overage**, and **`BEST-EFFORT`** for opaque subscription CLIs.
 - **External CLI silent-failure & escalation hazards (Scenarios H & I, A06):**
   - *Google (#6):* `hooks.json` `PreToolUse` **fails open** on crash/timeout/invalid JSON; Linux `--sandbox` and `auto` mode **silently turn off** when unprivileged user namespaces are unavailable (`v1.4.4+`); soft-denied `Ask` tools exit `0`.
   - *Anthropic (#8):* `--bare` (planned future `-p` default) ignores `claude.ai`/Console/`CLAUDE_CODE_OAUTH_TOKEN`; non-bare `-p` runs project `.claude/settings.json` hooks & `.mcp.json` even in untrusted folders; must explicitly suppress silent model/account fallback (`CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK=1`, `switchModelsOnFlag: false`, omit `--fallback-model` / `--allow-account-switch`).

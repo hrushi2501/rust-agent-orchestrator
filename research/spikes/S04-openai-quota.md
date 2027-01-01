@@ -22,7 +22,7 @@ Determine whether Codex `app-server`'s `account/rateLimits/read` RPC (1) works u
 - `https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations.md`
 - `https://learn.chatgpt.com/docs/pricing.md`
 - `https://learn.chatgpt.com/docs/auth.md`
-- Worker report: [openai/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/openai/research.md)
+- Worker report: [openai/research.md](openai/research.md)
 
 ## 4. Prerequisites
 
@@ -84,4 +84,4 @@ Determine whether Codex `app-server`'s `account/rateLimits/read` RPC (1) works u
 
 ## 13. Alternative Approach if Unsuccessful
 
-- Use `harness`'s local SQLite concurrency/step/request ledger + manual user-checked `chatgpt.com/settings/usage` cap, treating OpenAI native SIWC quota as `Unknown` (fail-closed for premium models per Scenario E unless overridden), or offer optional `OPENAI_API_KEY` Platform API mode with exact token/cost budgeting.
+- Use `bifrost`'s local SQLite concurrency/step/request ledger + manual user-checked `chatgpt.com/settings/usage` cap, treating OpenAI native SIWC quota as `Unknown` (fail-closed for premium models per Scenario E unless overridden), or offer optional `OPENAI_API_KEY` Platform API mode with exact token/cost budgeting.

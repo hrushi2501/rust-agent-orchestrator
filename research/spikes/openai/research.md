@@ -29,7 +29,7 @@
 
 ## 1. Executive Summary
 
-OpenAI provides **two distinct, officially documented subscription-backed execution pathways** relevant to `harness`:
+OpenAI provides **two distinct, officially documented subscription-backed execution pathways** relevant to `bifrost`:
 
 1. **Native Sign in with ChatGPT (`siwc`) for open-source / locally hosted apps** (`client_id=dynamic_agent_client` dynamic registration + OAuth 2.0 Auth Code + PKCE + `chatgpt.tokens.use.direct` scope) calling **`POST https://api.openai.com/v1/responses`** directly over HTTP/SSE.
    - **Major win:** First-class, secret-free, officially sanctioned OSS path for direct model inference with subscription plans, account-specific model discovery (`GET https://api.openai.com/v1/models`), and multi-account registration separation.
@@ -51,15 +51,15 @@ Single-user management of separate legitimate accounts/workspaces with **explici
 
 | Dimension | Direct SIWC Responses API (`POST /v1/responses`) | Codex App Server (`codex app-server`) |
 |---|---|---|
-| **Control boundary** | `harness` owns prompt assembly, context history (`input`), tool execution loop, retries, and state. | Codex owns agent loop, thread persistence, shell/MCP execution, subagents, approvals, and rollout files. |
+| **Control boundary** | `bifrost` owns prompt assembly, context history (`input`), tool execution loop, retries, and state. | Codex owns agent loop, thread persistence, shell/MCP execution, subagents, approvals, and rollout files. |
 | **Protocol** | HTTPS + SSE streaming (`store: false`, `stream: true`). | Bidirectional JSON-RPC 2.0 (omits `"jsonrpc":"2.0"` on wire) over `stdio` JSONL (default), Unix socket, or experimental WebSocket. |
 | **Model discovery** | `GET https://api.openai.com/v1/models` returns account-specific catalog (`models[]`, `visibility == "list"`, `slug`, `display_name`). | `model/list` RPC — documented as potentially returning a **bundled/cached client catalog**, not a live entitlement check (especially with `openai_chatgpt_plan` provider). |
-| **Tool calling** | Model emits function/custom tool calls; `harness` executes locally. Hosted tools (file search, Code Interpreter, image gen, hosted MCP, `tool_search`) are unsupported on SIWC route. | Codex runs local shell, MCP tools, and child agents internally; also supports experimental `dynamicTools` on `thread/start` and `toolOutput` on `turn/start`. |
+| **Tool calling** | Model emits function/custom tool calls; `bifrost` executes locally. Hosted tools (file search, Code Interpreter, image gen, hosted MCP, `tool_search`) are unsupported on SIWC route. | Codex runs local shell, MCP tools, and child agents internally; also supports experimental `dynamicTools` on `thread/start` and `toolOutput` on `turn/start`. |
 | **Cancellation** | Client-side HTTP stream abort only (`POST /responses/{id}/cancel` requires `background: true`, forbidden by SIWC). | Explicit `turn/interrupt` RPC; turn finishes with `status: "interrupted"`. |
 | **Conversation persistence** | Stateless over HTTP (`store: false`, no `previous_response_id`). | Local thread history & `thread/resume` still work even with `store: false`. |
 | **Token refresh** | In-process refresh via `grant_type=refresh_token` serialized across processes. | Managed mode auto-refreshes; SIWC `env_key` mode requires killing/restarting `codex app-server` with new `ACCESS_TOKEN` and calling `thread/resume`; experimental `chatgptAuthTokens` mode uses server-initiated `account/chatgptAuthTokens/refresh` (~10s timeout). |
 | **Quota visibility** | **None documented** prior to hitting `429 subscription_sharing_usage_limit_exceeded` (or SSE `response.failed`). | `account/rateLimits/read`, `account/rateLimits/updated`, `account/usage/read`, `account/rateLimitResetCredit/consume` (requires Codex-service-backed auth; behavior under SIWC `env_key` mode is **unverified**). |
-| **Harness fit** | Best fit for deterministic, user-programmed TOML workflows needing strict control over context/tools/routing. | Alternative execution backend when delegating a full sandboxed coding sub-task to Codex, or as a read-only quota-probing surface (if permitted and verified in S04). |
+| **Bifrost fit** | Best fit for deterministic, user-programmed TOML workflows needing strict control over context/tools/routing. | Alternative execution backend when delegating a full sandboxed coding sub-task to Codex, or as a read-only quota-probing surface (if permitted and verified in S04). |
 
 ### 2.2 Subscription Entitlement vs. API Billing (and ChatGPT Credits)
 
@@ -67,7 +67,7 @@ Single-user management of separate legitimate accounts/workspaces with **explici
 |---|---|---|---|---|
 | **ChatGPT Subscription Included Usage** | SIWC OAuth access token (`chatgpt.tokens.use.direct`) or Codex `chatgpt` login | `POST https://api.openai.com/v1/responses` (SIWC) or Codex `chatgpt` mode | Draws from shared ChatGPT plan allowance (5h + weekly on Plus/Business Standard; weekly-only on Pro). | OpenAI states it does **not** silently switch billing paths on error. |
 | **ChatGPT Overage Credits** (same subscription!) | Same SIWC OAuth token / Codex `chatgpt` login | Same endpoints | Personal plans: off by default; enabled globally in `Settings > Usage` **AND** requires app weekly cap = `100%`. Business: governed by workspace credit balance/admin permission. Automatic credit purchase is a separate setting. | **Real risk if user enabled credit use + 100% app limit + auto-purchase in ChatGPT Settings!** Client has no documented API to inspect those ChatGPT Settings toggles. |
-| **Platform API Billing** | `OPENAI_API_KEY` (`sk-...`) | OpenAI Platform API / Codex `apiKey` mode | Separate per-token USD API pricing (`developers.openai.com/api/docs/pricing`). No ChatGPT cloud features. | Prevented locally if `harness` strictly isolates credentials and never falls back to `OPENAI_API_KEY` without explicit authorization. |
+| **Platform API Billing** | `OPENAI_API_KEY` (`sk-...`) | OpenAI Platform API / Codex `apiKey` mode | Separate per-token USD API pricing (`developers.openai.com/api/docs/pricing`). No ChatGPT cloud features. | Prevented locally if `bifrost` strictly isolates credentials and never falls back to `OPENAI_API_KEY` without explicit authorization. |
 | **Enterprise Codex Access Token** | `CODEX_ACCESS_TOKEN` | Codex CLI (`--with-access-token`) | ChatGPT Enterprise workspace-managed entitlements/controls. | Separate from Platform API keys and OSS SIWC flow. |
 
 ### 2.3 Application-Specific Limits vs. Account-Wide Limits
@@ -99,7 +99,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED` (preview)
 - **Auth / Subscription Restrictions:** Plan usage requires an eligible ChatGPT plan (Help Center / `learn.chatgpt.com/docs/sign-in-with-chatgpt.md` list Go, Plus, Pro, Business; `quickstart.md` highlights Plus and Pro; workspace admin controls govern Business/Enterprise). Paid or remotely hosted commercial apps must apply via the interest form.
-- **Implications for `harness`:** Directly validates `harness`'s subscription-first strategy for OpenAI. `harness` should treat SIWC OSS dynamic registration as the primary auth integration path rather than copying Codex's internal login flow or scraping cookies.
+- **Implications for `bifrost`:** Directly validates `bifrost`'s subscription-first strategy for OpenAI. `bifrost` should treat SIWC OSS dynamic registration as the primary auth integration path rather than copying Codex's internal login flow or scraping cookies.
 - **Remaining Unknowns:** Whether preview rollout gates block specific accounts/regions/workspaces (`403 subscription_sharing_user_not_eligible` or direct-admission `403`). Exact plan eligibility matrix for Go/Business/Enterprise on the OSS dynamic-client path specifically (some SIWC pages say "Plus and Pro" while user-facing docs add Go/Business).
 
 ---
@@ -141,7 +141,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED`
 - **Auth / Subscription Restrictions:** Refresh errors `invalid_grant`, `invalid_refresh_token`, `token_expired`, `refresh_token_expired`, `refresh_token_invalidated`, `refresh_token_reused` require clearing tokens and re-authenticating with saved issued `client_id`. `invalid_client` indicates broken client config.
-- **Implications for `harness`:** Requires file/process lock (e.g., `flock` or SQLite transaction lock) around per-account refresh token rotation, atomic `0600` credential writes, strict `127.0.0.1` loopback binding, and persistent `ext_agent_host_id` distinct per host.
+- **Implications for `bifrost`:** Requires file/process lock (e.g., `flock` or SQLite transaction lock) around per-account refresh token rotation, atomic `0600` credential writes, strict `127.0.0.1` loopback binding, and persistent `ext_agent_host_id` distinct per host.
 - **Remaining Unknowns:** Exact semantics/type/units of `earliest_refresh_at` (mentioned in `token-reference.md` without field type/example). Exact grace period (if any) on concurrent rotating refresh token submission. Whether `userinfo_endpoint` works with `aud=https://api.openai.com/v1` access tokens. Whether `dynamic_agent_client` enforces rate limits on registrations.
 
 ---
@@ -174,7 +174,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED` (endpoint & schema) / `INCONCLUSIVE` (completeness across all entitled models & plans)
 - **Auth / Subscription Restrictions:** Model visibility depends on plan, workspace admin settings, rollout, and regional residency (e.g., `gpt-6.1-terra` lacks UAE inference residency). Using an unentitled or unsupported model returns `400 subscription_sharing_unsupported_capability`.
-- **Implications for `harness`:** Directly impacts **A08**. `harness` MUST dynamically query `GET /v1/models` per account (and cache with TTL/account key), never assume Codex `model/list` reflects entitlements, and treat `visibility: "list"` filtering carefully (should inspect raw `models[]` during S02 to see if entitled models are ever marked hidden).
+- **Implications for `bifrost`:** Directly impacts **A08**. `bifrost` MUST dynamically query `GET /v1/models` per account (and cache with TTL/account key), never assume Codex `model/list` reflects entitlements, and treat `visibility: "list"` filtering carefully (should inspect raw `models[]` during S02 to see if entitled models are ever marked hidden).
 - **Remaining Unknowns:** Complete JSON schema of `GET https://api.openai.com/v1/models` under SIWC Bearer token (specifically note it returns `.models[]` with `.slug` and `.visibility`, **which differs** from the classic OpenAI API `/v1/models` schema `.data[]` with `.id`!). Whether `reasoning.effort` capabilities or context lengths are included in the SIWC `/v1/models` response. Whether all models entitled in ChatGPT web/Codex (e.g. `gpt-6.3-astra`) are actually exposed to SIWC OSS tokens (test in S02!).
 
 ---
@@ -192,7 +192,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED` (live end-to-end execution unverified — `A01`)
 - **Auth / Subscription Restrictions:** Requires granted `chatgpt.tokens.use.direct` scope, eligible plan/workspace, permitted serving region (`403` on direct admission otherwise).
-- **Implications for `harness`:** Directly supports **A01** at `E1` (documented). In Rust, `harness` needs only a thin HTTPS + SSE client (`reqwest` or minimal HTTP/TLS client) targeting `POST /v1/responses` — no official OpenAI SDK required! Always set `maxRetries: 0` on non-idempotent streaming inference or implement explicit policy-aware retry handling.
+- **Implications for `bifrost`:** Directly supports **A01** at `E1` (documented). In Rust, `bifrost` needs only a thin HTTPS + SSE client (`reqwest` or minimal HTTP/TLS client) targeting `POST /v1/responses` — no official OpenAI SDK required! Always set `maxRetries: 0` on non-idempotent streaming inference or implement explicit policy-aware retry handling.
 - **Remaining Unknowns:** Live end-to-end success with an issued `dynamic_agent_client` token (spike S01). Whether `response.completed` carries token `usage` (`input_tokens`, `output_tokens`, `output_tokens_details.reasoning_tokens`) on the SIWC route identically to standard API billing. Whether WebSocket mode for Responses API is supported with SIWC tokens (mentioned obliquely in `preview-limitations.md`: *"WebSocket continuation can reference only responses from the same authenticated connection"* — exact WS endpoint/headers not detailed on SIWC pages).
 
 ---
@@ -215,9 +215,9 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `CONDITIONAL` / `RESTRICTED` (requires spike for `A02`)
 - **Auth / Subscription Restrictions:** `400 subscription_sharing_unsupported_capability` returned if forbidden fields/tools are sent. `max_output_tokens` and `max_tool_calls` cannot be used to bound token/tool spend server-side on SIWC.
-- **Implications for `harness`:**
+- **Implications for `bifrost`:**
   - **Critical for A02:** Notice the phrasing *"Group function/custom tools in namespaces or supply them through `additional_tools` input items"* — standard flat top-level `tools: [{ type: "function", ... }]` arrays MAY be rejected or require namespacing/wrapping in `additional_tools`! Must test both shapes in spike S02.
-  - **Cost/loop safety:** Because `max_output_tokens` and `max_tool_calls` are forbidden, `harness` itself must enforce turn counts, tool-call counts, deadlines, and client-side abort thresholds.
+  - **Cost/loop safety:** Because `max_output_tokens` and `max_tool_calls` are forbidden, `bifrost` itself must enforce turn counts, tool-call counts, deadlines, and client-side abort thresholds.
   - Do NOT rely on `temperature`/`top_p` for determinism in TOML workflows on SIWC.
 - **Remaining Unknowns:** Exact wire schema required for namespaced function/custom tools and `additional_tools` input items on the SIWC route (flat tools vs. namespaced tools vs. `additional_tools`). Whether `strict: true` JSON Schema structured tool args and `parallel_tool_calls` are supported. Whether `text.format` (Structured Outputs JSON schema) is accepted on SIWC.
 
@@ -240,7 +240,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1` (for `instructions`/developer rule and general API `reasoning.effort`); `E0` (for whether SIWC route accepts all `reasoning.effort` / `reasoning.mode` / `service_tier` values).
 - **Capability State:** `DOCUMENTED` (`instructions` / developer messages); `UNVERIFIED` (`reasoning.effort` / `reasoning.mode` / `service_tier` acceptance on SIWC direct route)
 - **Auth / Subscription Restrictions:** `errors-and-recovery.md` explicitly lists *"service-tier override"* as a potential cause of `400 subscription_sharing_unsupported_capability`.
-- **Implications for `harness`:** Directly affects **A06**. The OpenAI SIWC adapter MUST map harness system prompts to the top-level `instructions` field (or `{ role: "developer", ... }` items) and NEVER emit `{ type: "message", role: "system" }`. Whether OpenAI injects hidden server-side system framing ahead of `instructions` on SIWC is undocumented. For Codex app-server, custom `AGENTS.md` or `developer_instructions` layers atop Codex's built-in system instructions (so arbitrary *exclusive* system prompt replacement is NOT guaranteed there).
+- **Implications for `bifrost`:** Directly affects **A06**. The OpenAI SIWC adapter MUST map bifrost system prompts to the top-level `instructions` field (or `{ role: "developer", ... }` items) and NEVER emit `{ type: "message", role: "system" }`. Whether OpenAI injects hidden server-side system framing ahead of `instructions` on SIWC is undocumented. For Codex app-server, custom `AGENTS.md` or `developer_instructions` layers atop Codex's built-in system instructions (so arbitrary *exclusive* system prompt replacement is NOT guaranteed there).
 - **Remaining Unknowns:** Exact acceptance of `reasoning.effort` (`low`/`medium`/`high`/`xhigh`/`max`), `reasoning.mode: "pro"`, `reasoning.summary`, and `service_tier: "fast"` on the SIWC direct route (test in S01/S02). Whether `instructions` has hidden length caps or prepended safety/product instructions on SIWC.
 
 ---
@@ -264,7 +264,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED` (streaming & Codex `turn/interrupt`); `UNSUPPORTED` (SIWC `POST /responses/{id}/cancel`); `INCONCLUSIVE` (quota billing impact of client-side SSE abort)
 - **Auth / Subscription Restrictions:** Partial stream failure due to quota can occur **mid-stream** (`response.failed`), not only at HTTP admission.
-- **Implications for `harness`:** Never rely on HTTP `200 OK` headers to prove admission or quota sufficiency. Buffer/commit side-effectful step results only after terminal `response.completed`. Classify interrupted SSE streams as `unknown/aborted` in the local ledger rather than `zero-cost`.
+- **Implications for `bifrost`:** Never rely on HTTP `200 OK` headers to prove admission or quota sufficiency. Buffer/commit side-effectful step results only after terminal `response.completed`. Classify interrupted SSE streams as `unknown/aborted` in the local ledger rather than `zero-cost`.
 - **Remaining Unknowns:** Whether dropping the HTTPS connection cancels server-side generation/reasoning immediately or bills through internal completion. Whether SSE stream emits `usage` on `response.completed` or `response.incomplete` (and never on `response.failed` / abort).
 
 ---
@@ -302,12 +302,12 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `RESTRICTED`
 - **Auth / Subscription Restrictions:** As listed above. Note: *"These restrictions do not affect separately authorized API use."*
-- **Implications for `harness`:**
-  - `harness` **must not** expose a generic OpenAI-compatible HTTP proxy forwarding SIWC tokens to arbitrary external tools.
-  - `harness` **must not** implement automated quota-based account rotation/failover between ChatGPT accounts.
-  - `harness` **must** obtain explicit user consent/config acknowledgment before running unattended/scheduled headless TOML workflows against a ChatGPT plan.
-  - `harness` **must** handle both `{"detail": "..."}` admission bodies and `{"error": {"code": ..., "param": ...}}` JSON bodies.
-- **Remaining Unknowns:** Exact list of permitted serving regions (docs only cite "permitted serving region" as an example of `403`). Whether `harness` running a user-authored deterministic TOML workflow qualifies cleanly as "expressly authorized automations or background processes" once the user opts in (looks affirmative from exact wording, not confirmed by legal counsel).
+- **Implications for `bifrost`:**
+  - `bifrost` **must not** expose a generic OpenAI-compatible HTTP proxy forwarding SIWC tokens to arbitrary external tools.
+  - `bifrost` **must not** implement automated quota-based account rotation/failover between ChatGPT accounts.
+  - `bifrost` **must** obtain explicit user consent/config acknowledgment before running unattended/scheduled headless TOML workflows against a ChatGPT plan.
+  - `bifrost` **must** handle both `{"detail": "..."}` admission bodies and `{"error": {"code": ..., "param": ...}}` JSON bodies.
+- **Remaining Unknowns:** Exact list of permitted serving regions (docs only cite "permitted serving region" as an example of `403`). Whether `bifrost` running a user-authored deterministic TOML workflow qualifies cleanly as "expressly authorized automations or background processes" once the user opts in (looks affirmative from exact wording, not confirmed by legal counsel).
 
 ---
 
@@ -334,9 +334,9 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED` (protocol & SIWC `env_key` mode); `CONDITIONAL` (WebSocket experimental, `chatgptAuthTokens` experimental, `dynamicTools` experimental); `RESTRICTED` (app-server auth explicitly **not** permitted for commercial/hosted services)
 - **Auth / Subscription Restrictions:** `app-server.md → Auth endpoints` explicitly states: *"If you’ve built a local or open-source application using Codex app-server authentication, you can continue using it, though we recommend migrating to Sign in with ChatGPT... App-server authentication has never been permitted for commercial or hosted services."* Configurations that emit Responses `tool_search` fail under SIWC `env_key` mode.
-- **Implications for `harness`:**
-  - If `harness` embeds `codex app-server` as an optional backend, use `stdio://` (not experimental WS) and prefer SIWC `env_key` mode for subscription compliance, accepting the restart + `thread/resume` cost on hourly token expiry.
-  - Because `harness` targets a resource-constrained headless old laptop, spawning a full `codex app-server` subprocess per account (plus local Code Mode host unless remote) adds noticeable RAM/process overhead compared to direct Rust HTTP/SSE calls to `/v1/responses`.
+- **Implications for `bifrost`:**
+  - If `bifrost` embeds `codex app-server` as an optional backend, use `stdio://` (not experimental WS) and prefer SIWC `env_key` mode for subscription compliance, accepting the restart + `thread/resume` cost on hourly token expiry.
+  - Because `bifrost` targets a resource-constrained headless old laptop, spawning a full `codex app-server` subprocess per account (plus local Code Mode host unless remote) adds noticeable RAM/process overhead compared to direct Rust HTTP/SSE calls to `/v1/responses`.
 - **Remaining Unknowns:** Memory/CPU footprint of `codex app-server` on headless Linux. Exact Codex CLI minimum version supporting `openai_chatgpt_plan` / `supports_websockets=false` / `account/rateLimits/read`. Whether `account/rateLimits/read` works in `env_key` mode (`requires_openai_auth=false`) — likely **not**, because docs say Codex-service-backed auth is required for `account/usage/read` (must verify in S04). *(Note: GitHub API rate-limited our unauthenticated lookup of `codex-rs/app-server` source; raw file path `codex_message_processor.rs` returned no match for `get_account_rate_limits`.)*
 
 ---
@@ -349,7 +349,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
     1. `account/rateLimits/read` — returns `rateLimits` (single-bucket compat view), `rateLimitsByLimitId` (map keyed by metered `limit_id`, e.g., `"codex"`, `"codex_other"`), `rateLimitResetCredits` (`availableCount`, optional `credits[]`), optional `planType`, `credits` (workspace credit details), `rateLimitReachedType`.
     2. `account/rateLimits/updated` (server notification) — pushed when rate limits change (`{ rateLimits: { limitId, primary: { usedPercent, windowDurationMins, resetsAt } } }`).
     3. `account/usage/read` — returns token-activity summaries (`lifetimeTokens`, `peakDailyTokens`, `longestRunningTurnSec`, `currentStreakDays`, `longestStreakDays`) and `dailyUsageBuckets[]` (`{ startDate, tokens }`). Requires Codex-service-backed auth (`chatgpt`, `chatgptAuthTokens`, agent identity, or PAT); fails on `apikey` and Bedrock.
-    4. `account/rateLimitResetCredit/consume` — mutating action to redeem an earned reset credit with `idempotencyKey` (do **not** invoke autonomously in `harness` without explicit user authorization!).
+    4. `account/rateLimitResetCredit/consume` — mutating action to redeem an earned reset credit with `idempotencyKey` (do **not** invoke autonomously in `bifrost` without explicit user authorization!).
   - **Codex CLI interactive:** `/status` shows remaining limits; `/usage daily|weekly|cumulative` shows token activity; web dashboard at `https://chatgpt.com/codex/settings/usage`.
   - **Platform API (non-subscription):** Separate org-level RPM/TPM limits and Platform dashboard health alerts (out of scope for subscription path).
 - **Exact Official Source URLs:**
@@ -364,7 +364,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `UNSUPPORTED` / `UNVERIFIED` (native SIWC OAuth quota read endpoint); `DOCUMENTED` (Codex app-server RPCs)
 - **Auth / Subscription Restrictions:** `account/usage/read` explicitly rejects API-key-only and Bedrock auth; `account/rateLimits/read` is under `Rate limits (ChatGPT)`. Whether HTTP response headers on `POST /v1/responses` (SIWC) include undocumented/documented rate-limit remaining headers is **not** documented in SIWC docs.
-- **Implications for `harness`:** Directly impacts **A09**. Exact subscription quota is **NOT** natively observable on the pure SIWC OAuth path! If `harness` wants pre-admission quota percentage checks for OpenAI, its only documented programmatic mechanism is Codex app-server `account/rateLimits/read` — which introduces a critical dependency on **A10** (whether Codex's view reflects native SIWC usage and accepts SIWC credentials).
+- **Implications for `bifrost`:** Directly impacts **A09**. Exact subscription quota is **NOT** natively observable on the pure SIWC OAuth path! If `bifrost` wants pre-admission quota percentage checks for OpenAI, its only documented programmatic mechanism is Codex app-server `account/rateLimits/read` — which introduces a critical dependency on **A10** (whether Codex's view reflects native SIWC usage and accepts SIWC credentials).
 - **Remaining Unknowns:** Whether `POST /v1/responses` returns any `x-ratelimit-*` or custom headers on SIWC tokens (inspect headers in S01/S04!). Exact semantics of `account/rateLimits/read` under `chatgptAuthTokens` vs `openai_chatgpt_plan` (`env_key`) vs native `chatgpt` login (verify in S04). Exact enum values of `rateLimitReachedType` and `credits` object shape.
 
 ---
@@ -411,7 +411,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED` (schema & high-level plan windows); `UNVERIFIED` (exact live `limitId` values and whether models have separate buckets)
 - **Auth / Subscription Restrictions:** `usedPercent` is an integer percentage (0–100) reported by the server; docs don't document decimal precision or refresh cadence/caching TTL.
-- **Implications for `harness`:** Do **not** build a local "tokens → exact % remaining" formula. Store `windowDurationMins`, `resetsAt` (Unix seconds), `usedPercent`, `limitId`, `planType`, and `observed_at` as server-reported snapshots with explicit staleness TTLs.
+- **Implications for `bifrost`:** Do **not** build a local "tokens → exact % remaining" formula. Store `windowDurationMins`, `resetsAt` (Unix seconds), `usedPercent`, `limitId`, `planType`, and `observed_at` as server-reported snapshots with explicit staleness TTLs.
 - **Remaining Unknowns:** Exact live `limitId` keys returned on Plus/Pro/Business accounts (e.g. does `gpt-6.3-astra` emit a separate `limitId` or share `"codex"`?). Whether `primary` is always 5h and `secondary` is always 7d on Plus. Exact rounding/granularity and staleness lag of `usedPercent`. Whether `resetsAt` represents a fixed reset boundary or rolling window expiry.
 
 ---
@@ -435,7 +435,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1` (shared pool policy); `E0` (real-time RPC visibility across SIWC & Codex)
 - **Capability State:** `UNVERIFIED` / `INCONCLUSIVE`
 - **Auth / Subscription Restrictions:** Reading `account/rateLimits/read` requires an authenticated Codex session — note the doc recommendation to migrate off Codex app-server auth to SIWC, and potential double-auth/policy friction if running `codex login` solely as a quota sidecar.
-- **Implications for `harness`:** Directly governs **A10**. Do **not** assume Codex `account/rateLimits/read` reflects native SIWC usage (or app-specific caps) until verified by live before/after delta experiment in **S04**.
+- **Implications for `bifrost`:** Directly governs **A10**. Do **not** assume Codex `account/rateLimits/read` reflects native SIWC usage (or app-specific caps) until verified by live before/after delta experiment in **S04**.
 - **Remaining Unknowns:** (1) Does a native SIWC call measurably increment `account/rateLimits/read`'s `usedPercent`? (2) With what propagation delay? (3) Does `rateLimitsByLimitId` include a per-`client_id` app cap entry? (4) Does `account/rateLimits/read` fail under SIWC `openai_chatgpt_plan` provider config?
 
 ---
@@ -458,8 +458,8 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Version Requirement:** N/A
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED`
-- **Auth / Subscription Restrictions:** Out-of-band usage in ChatGPT web, mobile, desktop, Excel, or another app/host depletes the exact same bucket silently from `harness`'s perspective.
-- **Implications for `harness`:** **A12 is effectively `Refuted` for OpenAI's primary subscription pool** (recommend marking `Refuted` or `Scoped` once verified in S04). Policy engine must model shared hierarchical buckets (account-wide 5h/weekly + per-app weekly cap + optional model-specific secondary buckets if observed).
+- **Auth / Subscription Restrictions:** Out-of-band usage in ChatGPT web, mobile, desktop, Excel, or another app/host depletes the exact same bucket silently from `bifrost`'s perspective.
+- **Implications for `bifrost`:** **A12 is effectively `Refuted` for OpenAI's primary subscription pool** (recommend marking `Refuted` or `Scoped` once verified in S04). Policy engine must model shared hierarchical buckets (account-wide 5h/weekly + per-app weekly cap + optional model-specific secondary buckets if observed).
 - **Remaining Unknowns:** Whether `rateLimitsByLimitId` ever exposes a distinct bucket for `gpt-6.3-astra` vs `gpt-6.2-sol` vs `gpt-6-luna` on Plus/Pro/Business (verify in S04).
 
 ---
@@ -482,7 +482,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED` (technical isolation); `RESTRICTED` (usage rotation/splitting prohibited)
 - **Auth / Subscription Restrictions:** `forced_chatgpt_workspace_id` / `forced_login_method` may exist on managed machines. Remember SIWC `§1`: persistent token storage must be local and under the user's control.
-- **Implications for `harness`:** Directly informs **A07**. On headless Linux without a desktop keyring daemon, owner-only `0600` (or user-passphrase/age-encrypted) per-account files inside dedicated per-account directories (plus isolated `CODEX_HOME` if Codex is invoked) matches OpenAI's documented guidance. Add explicit account-ID / `client_id` scoping to every credential file, refresh lock, workflow binding, and artifact store. Never share a single `CODEX_HOME` across accounts.
+- **Implications for `bifrost`:** Directly informs **A07**. On headless Linux without a desktop keyring daemon, owner-only `0600` (or user-passphrase/age-encrypted) per-account files inside dedicated per-account directories (plus isolated `CODEX_HOME` if Codex is invoked) matches OpenAI's documented guidance. Add explicit account-ID / `client_id` scoping to every credential file, refresh lock, workflow binding, and artifact store. Never share a single `CODEX_HOME` across accounts.
 - **Remaining Unknowns:** Whether OpenAI server-side applies per-`ext_agent_host_id` limits or flags multiple `client_id` registrations sharing one `ext_agent_host_id` for distinct personal/work accounts. Best headless Linux encryption-at-rest design (`age` / `systemd-creds` / `0600` file) remains a separate engineering spike for **A07**.
 
 ---
@@ -511,10 +511,10 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED` (with caveats)
 - **Auth / Subscription Restrictions:** Rotating refresh tokens mean **only one host may actively refresh a transferred session**; running the laptop and headless server concurrently on the same copied refresh token will trigger `refresh_token_reused` / invalidation!
-- **Implications for `harness`:** For `harness`'s broken-display headless Linux laptop, **two clean options** exist for SIWC:
-  - Option 1: SSH port-forward (`ssh -L <port>:127.0.0.1:<port>`) running `harness auth login` directly on the headless box — keeps `ext_agent_host_id` and token issuance/refresh strictly on the laptop with no laptop-copy race! *(Verify in S01 whether OpenAI's auth server allows arbitrary ephemeral loopback port matched identically in authorize + token exchange, which `sign-in.md` explicitly states is allowed: "only the port may vary".)*
+- **Implications for `bifrost`:** For `bifrost`'s broken-display headless Linux laptop, **two clean options** exist for SIWC:
+  - Option 1: SSH port-forward (`ssh -L <port>:127.0.0.1:<port>`) running `bifrost auth login` directly on the headless box — keeps `ext_agent_host_id` and token issuance/refresh strictly on the laptop with no laptop-copy race! *(Verify in S01 whether OpenAI's auth server allows arbitrary ephemeral loopback port matched identically in authorize + token exchange, which `sign-in.md` explicitly states is allowed: "only the port may vary".)*
   - Option 2: Officially documented `self-hosted-vms.md` local login + SSH transfer + wipe laptop copy.
-  - Ensure `harness` never stores a copy of the refresh token on the workstation after transfer.
+  - Ensure `bifrost` never stores a copy of the refresh token on the workstation after transfer.
 - **Remaining Unknowns:** Whether OpenAI plans to enable device-code OAuth for third-party SIWC OSS apps (not present today). When host-specific usage attribution & revocation for transferred sessions will ship. Whether SSH port-forwarded loopback callback works smoothly with zero browser-origin issues on `127.0.0.1:<port>`.
 
 ---
@@ -544,7 +544,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 - **Evidence Level:** `E1`
 - **Capability State:** `DOCUMENTED` / `RESTRICTED`
 - **Auth / Subscription Restrictions:** Commercial/hosted/SaaS distribution cannot use `dynamic_agent_client` self-serve without completing the commercial interest form (`https://openai.com/form/sign-in-with-chatgpt-interest/`).
-- **Implications for `harness`:** Cleanly compatible with an open-source, self-hosted, free, single-user Rust CLI/daemon! Must keep `harness` free of SIWC paywalls, document/implement required usage links & first-run confirmation in CLI/TUI, and never bundle shared/hardcoded OAuth credentials.
+- **Implications for `bifrost`:** Cleanly compatible with an open-source, self-hosted, free, single-user Rust CLI/daemon! Must keep `bifrost` free of SIWC paywalls, document/implement required usage links & first-run confirmation in CLI/TUI, and never bundle shared/hardcoded OAuth credentials.
 - **Remaining Unknowns:** Whether distributing a prebuilt OSS binary alongside an optional hosted/paid companion service triggers commercial waitlist review. Exact approved branding asset download rules for terminal/CLI apps (text-only "Continue with ChatGPT" vs logo).
 
 ---
@@ -556,13 +556,13 @@ Each finding below includes all required provenance fields. All dates accessed: 
 | Scenario | Classification | Explanation (Grounded in `E1` Official Docs) |
 |---|---|---|
 | **A.** Do not use flagship/Astra model when applicable remaining quota `< 40%`. | **REQUIRES EXPERIMENT** *(Codex path: `ENFORCEABLE AT ADMISSION TIME` if live bucket & freshness verified; SIWC native path: `NOT SUPPORTED` today)* | Native SIWC OAuth exposes **no** pre-flight remaining-percentage endpoint or documented header — only reactive `429`. Codex `account/rateLimits/read` exposes `usedPercent` (so `remaining = 100 - usedPercent`), making admission-time gating feasible **only if** (1) S04 proves Codex `rateLimits` tracks native SIWC usage (A10), (2) the relevant bucket (`limitId`) maps cleanly to Astra, and (3) no unseen app-specific weekly cap (`Settings > Usage > App limits`) or out-of-band ChatGPT web usage changes it mid-flight. Even then, **never** strictly enforceable against concurrent out-of-band use or in-flight burn. |
-| **C.** Concurrent agent limit (if relevant). | **ENFORCEABLE AT ADMISSION TIME** *(local only)* / **BEST-EFFORT** *(account-wide)* | OpenAI docs specify **no** fixed numeric concurrent-agent cap for SIWC or Codex local turns (unlike RPM/TPM org limits on API keys). `harness` can strictly cap its *own* local concurrent agent/workflow count at admission time via semaphores/leases, but cannot prevent the user from opening ChatGPT web, Codex IDE, or another host concurrently. |
-| **D.** Never silently consume paid API credits. | **ENFORCEABLE AT ADMISSION TIME** *(for Platform API key billing)* / **BEST-EFFORT** *(for ChatGPT overage credits!)* | `harness` can **strictly** prevent falling back to `OPENAI_API_KEY` (and OpenAI guarantees SIWC never silently switches to API billing). **HOWEVER**, OpenAI Help Center (`20001542`) reveals ChatGPT plans can draw from **purchased ChatGPT credits** (and trigger automatic credit purchases if configured) after included plan usage runs out, if the user enabled credit use + 100% app limit in `Settings > Usage` (or Business admin enabled workspace credits). There is **no** documented SIWC request flag or API to forbid credit overage per request or inspect that toggle! Fail-safe mitigation: require user to set app weekly cap `< 100%` (e.g., `90%`) in ChatGPT Settings if they want a hard block against personal credit use, and confirm preference during onboarding. |
-| **E.** Block premium model when required quota is unknown or stale. | **STRICTLY ENFORCEABLE** *(local fail-closed gate)* | Pure local policy decision: if `harness` tracks `(observed_at, source, confidence)` per bucket and treats missing/stale/unmapped quota (such as native SIWC without a verified probe) as `UNKNOWN`, it can strictly refuse to dispatch flagship/Astra steps. **Operational catch:** On pure SIWC without a verified Codex quota bridge (A10), this rule would **block Astra permanently** unless explicitly overridden or scoped to a Codex-monitored mode. |
-| **F.** Pause execution until provider-reported reset time. | **ENFORCEABLE AT ADMISSION TIME** *(Codex `resetsAt`)* / **NOT SUPPORTED** *(SIWC native `429`)* | Codex `account/rateLimits/read` returns `resetsAt` (Unix seconds), enabling local pause scheduling until `resetsAt + jitter`. On native SIWC OAuth, `429 subscription_sharing_usage_limit_exceeded` explicitly warns: *"Do not assume the entire plan is empty or infer a reset time from this code alone; an app-specific limit can also apply."* Without Codex `resetsAt` (or an undocumented `Retry-After` header), `harness` can only pause with manual resume or bounded backoff. |
-| **G.** Prevent concurrent workflows from oversubscribing local budgets. | **ENFORCEABLE AT ADMISSION TIME** *(for counts/leases/local reservations)* / **BEST-EFFORT** *(for actual subscription % burn)* | `harness` can atomically serialize admission and reserve local concurrency slots or step budgets across parallel TOML workflows (e.g., SQLite transaction / Rust actor). However, **actual subscription percentage consumption cannot be bounded per request** because (1) SIWC forbids `max_output_tokens` and `max_tool_calls`, (2) tokens do not map linearly to subscription %, and (3) out-of-band ChatGPT/Codex usage depletes the same shared bucket concurrently. |
-| **H.** Require explicit authorization before switching models/accounts/billing modes. | **STRICTLY ENFORCEABLE** *(locally)* | `harness` fully controls which `model`, `account_id`/`client_id`, and `auth_mode` (`siwc` vs `api_key`) it sends. Enforcing this also keeps `harness` compliant with **SIWC Terms §3.1**, which **prohibits** automatic account rotation / usage splitting across accounts to bypass limits! |
-| **I.** Prevent cross-account/workspace credential/artifact access. | **ENFORCEABLE AT ADMISSION TIME** *(for `harness`-internal HTTP/vault routing)* / **BEST-EFFORT** *(for same-UID external `codex app-server` subprocesses without OS sandboxing)* | Using per-registration `(account_id, client_id)` namespaces, separate `0600` credential records, separate refresh locks, separate `CODEX_HOME` dirs (when using Codex), and owner-tagged workspace/artifact directories, `harness` can enforce isolation across its own native HTTP/vault routing. Server-side, each issued `client_id` is already bound to a single user and workspace. However, for same-UID external `codex app-server` subprocesses without OS sandboxing (such as `bwrap`/Landlock or separate OS UIDs), filesystem/environment isolation cannot be treated as strictly enforced against subprocess escapes. |
+| **C.** Concurrent agent limit (if relevant). | **ENFORCEABLE AT ADMISSION TIME** *(local only)* / **BEST-EFFORT** *(account-wide)* | OpenAI docs specify **no** fixed numeric concurrent-agent cap for SIWC or Codex local turns (unlike RPM/TPM org limits on API keys). `bifrost` can strictly cap its *own* local concurrent agent/workflow count at admission time via semaphores/leases, but cannot prevent the user from opening ChatGPT web, Codex IDE, or another host concurrently. |
+| **D.** Never silently consume paid API credits. | **ENFORCEABLE AT ADMISSION TIME** *(for Platform API key billing)* / **BEST-EFFORT** *(for ChatGPT overage credits!)* | `bifrost` can **strictly** prevent falling back to `OPENAI_API_KEY` (and OpenAI guarantees SIWC never silently switches to API billing). **HOWEVER**, OpenAI Help Center (`20001542`) reveals ChatGPT plans can draw from **purchased ChatGPT credits** (and trigger automatic credit purchases if configured) after included plan usage runs out, if the user enabled credit use + 100% app limit in `Settings > Usage` (or Business admin enabled workspace credits). There is **no** documented SIWC request flag or API to forbid credit overage per request or inspect that toggle! Fail-safe mitigation: require user to set app weekly cap `< 100%` (e.g., `90%`) in ChatGPT Settings if they want a hard block against personal credit use, and confirm preference during onboarding. |
+| **E.** Block premium model when required quota is unknown or stale. | **STRICTLY ENFORCEABLE** *(local fail-closed gate)* | Pure local policy decision: if `bifrost` tracks `(observed_at, source, confidence)` per bucket and treats missing/stale/unmapped quota (such as native SIWC without a verified probe) as `UNKNOWN`, it can strictly refuse to dispatch flagship/Astra steps. **Operational catch:** On pure SIWC without a verified Codex quota bridge (A10), this rule would **block Astra permanently** unless explicitly overridden or scoped to a Codex-monitored mode. |
+| **F.** Pause execution until provider-reported reset time. | **ENFORCEABLE AT ADMISSION TIME** *(Codex `resetsAt`)* / **NOT SUPPORTED** *(SIWC native `429`)* | Codex `account/rateLimits/read` returns `resetsAt` (Unix seconds), enabling local pause scheduling until `resetsAt + jitter`. On native SIWC OAuth, `429 subscription_sharing_usage_limit_exceeded` explicitly warns: *"Do not assume the entire plan is empty or infer a reset time from this code alone; an app-specific limit can also apply."* Without Codex `resetsAt` (or an undocumented `Retry-After` header), `bifrost` can only pause with manual resume or bounded backoff. |
+| **G.** Prevent concurrent workflows from oversubscribing local budgets. | **ENFORCEABLE AT ADMISSION TIME** *(for counts/leases/local reservations)* / **BEST-EFFORT** *(for actual subscription % burn)* | `bifrost` can atomically serialize admission and reserve local concurrency slots or step budgets across parallel TOML workflows (e.g., SQLite transaction / Rust actor). However, **actual subscription percentage consumption cannot be bounded per request** because (1) SIWC forbids `max_output_tokens` and `max_tool_calls`, (2) tokens do not map linearly to subscription %, and (3) out-of-band ChatGPT/Codex usage depletes the same shared bucket concurrently. |
+| **H.** Require explicit authorization before switching models/accounts/billing modes. | **STRICTLY ENFORCEABLE** *(locally)* | `bifrost` fully controls which `model`, `account_id`/`client_id`, and `auth_mode` (`siwc` vs `api_key`) it sends. Enforcing this also keeps `bifrost` compliant with **SIWC Terms §3.1**, which **prohibits** automatic account rotation / usage splitting across accounts to bypass limits! |
+| **I.** Prevent cross-account/workspace credential/artifact access. | **ENFORCEABLE AT ADMISSION TIME** *(for `bifrost`-internal HTTP/vault routing)* / **BEST-EFFORT** *(for same-UID external `codex app-server` subprocesses without OS sandboxing)* | Using per-registration `(account_id, client_id)` namespaces, separate `0600` credential records, separate refresh locks, separate `CODEX_HOME` dirs (when using Codex), and owner-tagged workspace/artifact directories, `bifrost` can enforce isolation across its own native HTTP/vault routing. Server-side, each issued `client_id` is already bound to a single user and workspace. However, for same-UID external `codex app-server` subprocesses without OS sandboxing (such as `bwrap`/Landlock or separate OS UIDs), filesystem/environment isolation cannot be treated as strictly enforced against subprocess escapes. |
 
 ---
 
@@ -605,7 +605,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
 ### S01 — SIWC Dynamic Registration, Headless Auth & Minimal Streaming Inference (`A01`, `A07`)
 - **Preconditions:** Dedicated test ChatGPT Plus/Pro account (not production/work if avoidable); inspect `Settings > Usage` beforehand (ensure credit overage is **OFF** and app cap `< 100%` during testing); confirm local Rust/curl throwaway environment inside `research/spikes/`.
 - **Checks:**
-  1. Run dynamic registration (`client_id=dynamic_agent_client`, `agent_name_hint="harness_spike"`, `ext_agent_host_id="urn:uuid:<uuid>"`, `redirect_uri="http://127.0.0.1:<ephemeral-port>/auth/callback"`, full scopes, `resource="https://api.openai.com/v1"`, PKCE `S256`). Test via SSH `-L` port-forward from a headless Linux host to verify headless loopback flow without credential copying.
+  1. Run dynamic registration (`client_id=dynamic_agent_client`, `agent_name_hint="bifrost_spike"`, `ext_agent_host_id="urn:uuid:<uuid>"`, `redirect_uri="http://127.0.0.1:<ephemeral-port>/auth/callback"`, full scopes, `resource="https://api.openai.com/v1"`, PKCE `S256`). Test via SSH `-L` port-forward from a headless Linux host to verify headless loopback flow without credential copying.
   2. Verify callback returns issued `client_id` (`oaiapp_…`), exchange code, validate ID token JWKS/claims (`iss`, `aud`, `exp`, `nonce`, `sub`), confirm `chatgpt.tokens.use.direct` is present in granted `scope`.
   3. Record (redacted) token response keys — specifically capture the exact type/format of `earliest_refresh_at` and confirm `expires_in`.
   4. Send minimal `POST https://api.openai.com/v1/responses` (`store: false`, `stream: true`, `instructions: "..."`, single user item). Capture **full HTTP response headers** (check for any `x-ratelimit-*`, `openai-*`, `retry-after`, `x-request-id` headers), SSE event types, and whether `response.completed` includes `usage` + `output_tokens_details.reasoning_tokens`.
@@ -617,7 +617,7 @@ Each finding below includes all required provenance fields. All dates accessed: 
   1. Call `GET https://api.openai.com/v1/models` with the SIWC Bearer token. Save raw redacted structure (confirm `.models[]` vs `.data[]`, inspect all fields including hidden entries where `visibility != "list"`). Compare against the account's visible ChatGPT web & Codex model pickers (especially `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6-luna`).
   2. Test system instruction forms: (a) top-level `instructions`, (b) `{ role: "developer", ... }`, and (c) confirm `{ type: "message", role: "system" }` fails as documented.
   3. Test function/tool calling schemas: (a) flat top-level `tools: [{ type: "function", ... }]`, (b) namespaced function tool, (c) `additional_tools` input item, (d) `strict: true` JSON schema, (e) multi-turn round-trip returning `function_call_output` with `call_id` (`store: false`, full `input` replay). Confirm `tool_search` and `max_output_tokens` fail with `400 subscription_sharing_unsupported_capability` and inspect exact `error.param`.
-  4. Test `reasoning: { effort: "low" | "medium" | "high" | "xhigh" | "max" }` on an entitled model (`gpt-6.3-astra` / `gpt-6.2-sol`) and check acceptance vs rejection. Test `text.format` (JSON schema structured output) if required by `harness`.
+  4. Test `reasoning: { effort: "low" | "medium" | "high" | "xhigh" | "max" }` on an entitled model (`gpt-6.3-astra` / `gpt-6.2-sol`) and check acceptance vs rejection. Test `text.format` (JSON schema structured output) if required by `bifrost`.
 
 ### S03 — Multi-Account Isolation & Revocation (`A07`, Scenario I)
 - **Checks:**

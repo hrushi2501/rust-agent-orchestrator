@@ -23,7 +23,7 @@ Validate end-to-end OpenAI Sign in with ChatGPT (`siwc`) open-source dynamic cli
 - `https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms.md`
 - `https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery.md`
 - `https://openai.com/policies/sign-in-with-chatgpt-terms/` (eff. `2026-11-04`)
-- Worker report: [openai/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/openai/research.md)
+- Worker report: [openai/research.md](openai/research.md)
 
 ## 4. Prerequisites
 
@@ -35,14 +35,14 @@ Validate end-to-end OpenAI Sign in with ChatGPT (`siwc`) open-source dynamic cli
 ## 5. Required User Participation
 
 1. Manually open the printed authorization URL in a browser (via SSH `-L <port>:127.0.0.1:<port>` forwarding, or local login + SSH transfer per `self-hosted-vms.md`).
-2. Confirm consent and verify `Settings > Usage > App limits` displays the registered app name (`harness_spike`) and `< 100%` cap.
+2. Confirm consent and verify `Settings > Usage > App limits` displays the registered app name (`bifrost_spike`) and `< 100%` cap.
 3. Explicitly approve running the revocation check at the end of the spike (or revoking from ChatGPT Settings).
 
 ## 6. Minimal Experimental Procedure
 
 1. Generate and persist a distinct `ext_agent_host_id` (`urn:uuid:<uuid>` or RFC 9278 JWK thumbprint) inside a `0700` scratch dir on the headless Linux host.
 2. Start a temporary loopback listener strictly on `127.0.0.1:<ephemeral-port>` (forwarded via `ssh -L <port>:127.0.0.1:<port>`). Never bind `0.0.0.0` or use `localhost`.
-3. Build authorize URL with `client_id=dynamic_agent_client`, `agent_name_hint="harness_spike"`, `ext_agent_host_id`, `response_type=code`, `redirect_uri=http://127.0.0.1:<port>/auth/callback`, `scope=openid profile email offline_access resource.invoke chatgpt.tokens.use.direct`, `resource=https://api.openai.com/v1`, fresh `state`, `nonce`, and PKCE `S256` `code_challenge`.
+3. Build authorize URL with `client_id=dynamic_agent_client`, `agent_name_hint="bifrost_spike"`, `ext_agent_host_id`, `response_type=code`, `redirect_uri=http://127.0.0.1:<port>/auth/callback`, `scope=openid profile email offline_access resource.invoke chatgpt.tokens.use.direct`, `resource=https://api.openai.com/v1`, fresh `state`, `nonce`, and PKCE `S256` `code_challenge`.
 4. Capture callback `(code, state, client_id)`. Verify `state` matches; persist the **issued** `client_id` (e.g. `oaiapp_...`), never `dynamic_agent_client`.
 5. Exchange code at `https://auth.openai.com/api/accounts/oauth/token` with `code_verifier`, issued `client_id`, `redirect_uri`, and `resource` (no client secret).
 6. Verify ID token `RS256` signature against `jwks_uri`, `iss`, `aud == issued client_id`, `exp`, and `nonce`. Record **redacted** key names/types of token response — specifically exact type/format of `earliest_refresh_at`, `expires_in`, and granted `scope` (confirm `chatgpt.tokens.use.direct`).
@@ -83,7 +83,7 @@ Validate end-to-end OpenAI Sign in with ChatGPT (`siwc`) open-source dynamic cli
 
 ## 12. Expected Architecture Impact
 
-- Confirms exact OAuth client parameters, callback/SSH onboarding UX, `earliest_refresh_at` scheduling field, and credential serialization format for `harness-providers/auth/openai`.
+- Confirms exact OAuth client parameters, callback/SSH onboarding UX, `earliest_refresh_at` scheduling field, and credential serialization format for `bifrost-providers/auth/openai`.
 - Decides whether headless onboarding uses SSH `-L` forwarding (preferred, no token copy) vs `self-hosted-vms.md` transfer.
 
 ## 13. Alternative Approach if Unsuccessful

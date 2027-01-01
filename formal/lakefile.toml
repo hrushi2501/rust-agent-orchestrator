@@ -1,10 +1,10 @@
-name = "harness-formal"
+name = "bifrost-formal"
 version = "0.1.0"
-defaultTargets = ["Harness", "harness-vectors"]
+defaultTargets = ["Bifrost", "bifrost-vectors"]
 
 [[lean_lib]]
-name = "Harness"
+name = "Bifrost"
 
 [[lean_exe]]
-name = "harness-vectors"
+name = "bifrost-vectors"
 root = "Main"

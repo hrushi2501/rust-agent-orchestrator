@@ -6,17 +6,17 @@
 
 ## Status
 
-- **State:** Documentation research complete (`E1`) & independently verified; **first live spike executed: [S06 Part A](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/google/S06-part-a-findings.md) (`E2`, `agy 1.6.1`, macOS, read-only / 0 inference)** — remaining spikes (`S01`–`S05`, `S06` Part B, `S07`, `S08`) not yet executed
+- **State:** Documentation research complete (`E1`) & independently verified; **first live spike executed: [S06 Part A](spikes/google/S06-part-a-findings.md) (`E2`, `agy 1.6.1`, macOS, read-only / 0 inference)** — remaining spikes (`S01`–`S05`, `S06` Part B, `S07`, `S08`) not yet executed
 - **Last updated:** 2026-12-21
 - **Blocking:** Architecture freeze and Cargo workspace creation (`bootstrap-workspace`)
 - **Primary evidence reports:**
-  - OpenAI: [openai/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/openai/research.md)
-  - Google / Antigravity: [google/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/google/research.md) , **[S06-part-a-findings.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/google/S06-part-a-findings.md) (`E2`)**
-  - Anthropic / Claude: [anthropic/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/anthropic/research.md)
-  - Cross-provider isolation & SQLite ledger architecture: [account-isolation/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/account-isolation/research.md)
-  - Independent verification (`94/95` URLs fetched HTTP `200` on `2026-12-21`, Round 1 resolved): [verification.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/verification.md)
+  - OpenAI: [openai/research.md](spikes/openai/research.md)
+  - Google / Antigravity: [google/research.md](spikes/google/research.md) , **[S06-part-a-findings.md](spikes/google/S06-part-a-findings.md) (`E2`)**
+  - Anthropic / Claude: [anthropic/research.md](spikes/anthropic/research.md)
+  - Cross-provider isolation & SQLite ledger architecture: [account-isolation/research.md](spikes/account-isolation/research.md)
+  - Independent verification (`94/95` URLs fetched HTTP `200` on `2026-12-21`, Round 1 resolved): [verification.md](spikes/verification.md)
 
-> **Evidence ceiling:** Claims are **`E1` (verified from official primary documentation accessed `2026-12-21`)** unless explicitly marked **`E2` (observed live in [S06-part-a-findings.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/google/S06-part-a-findings.md) on `agy 1.6.1`, `Darwin 27.3.0 arm64`)** or **`E0` (unverified assumption)**. Never fabricate quota values or convert token counts linearly into subscription usage percentages.
+> **Evidence ceiling:** Claims are **`E1` (verified from official primary documentation accessed `2026-12-21`)** unless explicitly marked **`E2` (observed live in [S06-part-a-findings.md](spikes/google/S06-part-a-findings.md) on `agy 1.6.1`, `Darwin 27.3.0 arm64`)** or **`E0` (unverified assumption)**. Never fabricate quota values or convert token counts linearly into subscription usage percentages.
 
 ---
 
@@ -39,19 +39,19 @@
 
 ## Consolidated Critical Quota Scenarios Matrix (A–I)
 
-*(Harmonized across Workers A/B/C/D and `@verifier` audit in [verification.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/verification.md).)*
+*(Harmonized across Workers A/B/C/D and `@verifier` audit in [verification.md](spikes/verification.md).)*
 
 | Scenario | Policy | Consolidated Guarantee Classification | Key Caveats & Enforcement Boundary |
 |---|---|---|---|
 | **A** | Do not use Astra (`gpt-6.3-astra`) when remaining quota `< 40%` | **`REQUIRES EXPERIMENT`** → targeting **`ENFORCEABLE AT ADMISSION TIME`** *(Codex)* / **`NOT SUPPORTED`** *(pure SIWC native)* | Pure SIWC has no pre-flight quota endpoint; requires `S04` (`A10`) to prove Codex `account/rateLimits/read` tracks SIWC usage & bucket mapping. Never strictly enforceable mid-flight or against out-of-band ChatGPT usage. |
 | **B** | Do not use Opus (`claude-opus-5-5`) when remaining quota `< 50%`, unless approved | **`ENFORCEABLE AT ADMISSION TIME`** *(over potentially stale reactive data — **`BEST-EFFORT`** in practice until pre-flight source exists; **`RESTRICTED`** by `A05`)* | Cold-start `statusline` emits nothing until 1st API response; TS SDK omits `rateLimitType`; Opus is gated by multiple overlapping windows (`five_hour` + `seven_day` + `seven_day_opus`). Scoped `ApprovalGrant` binds `(task, account, model, bucket, floor, expiry)`. |
-| **C** | Allow at most 2 concurrent Helium (`gemini-helium-*`) agents | **`STRICTLY ENFORCEABLE`** *(for `harness`-launched processes w/ OS cgroup teardown)* / **`BEST-EFFORT`** *(if internal `agy` subagents/swarms allowed)* | SQLite `BEGIN IMMEDIATE` lease slots + `systemd-run --user` / `setpgid` cgroup death verification. Must block `invoke_subagent`/`define_subagent` via custom agent `tools` list (not fail-open `hooks.json`!) to stop internal fan-out (`S05`). |
+| **C** | Allow at most 2 concurrent Helium (`gemini-helium-*`) agents | **`STRICTLY ENFORCEABLE`** *(for `bifrost`-launched processes w/ OS cgroup teardown)* / **`BEST-EFFORT`** *(if internal `agy` subagents/swarms allowed)* | SQLite `BEGIN IMMEDIATE` lease slots + `systemd-run --user` / `setpgid` cgroup death verification. Must block `invoke_subagent`/`define_subagent` via custom agent `tools` list (not fail-open `hooks.json`!) to stop internal fan-out (`S05`). |
 | **D** | Never silently consume paid API credits | **`ENFORCEABLE AT ADMISSION TIME`** *(for separate `*_API_KEY` env billing)* / **`BEST-EFFORT`** *(for server-side subscription overage credits!)* | `env_clear()`, explicit `BillingMode`, denylist, endpoint allowlist block API-key fallback. **Provider-side gaps remain:** OpenAI purchased ChatGPT credits toggle is invisible to clients; Anthropic Fable `-p`/SDK silently bills usage credits & has no CLI disable flag; Google `useG1Credits: false` does not cover Workspace/GCP Prepay billing. |
 | **E** | Block premium model when required quota is unknown or stale | **`STRICTLY ENFORCEABLE`** *(local fail-closed gate)* | `Fresh` observation only; parser failures, missing fields (`agy` `v1.5.28+`), backward clock jumps, and `429` immediately invalidate `Fresh`. Operational consequence: blocks pure SIWC Astra & cold-start Opus by default until overridden or observed. |
 | **F** | Pause execution until provider-reported reset time | **`ENFORCEABLE AT ADMISSION TIME`** *(conditional on reset timestamp)* / **`NOT SUPPORTED`** *(where omitted)* | Persist `paused_until_utc` + monotonic deadline + skew cushion using HTTP `Date`. **Omitted on:** OpenAI native SIWC `429`, Google Workspace/PAYG, Anthropic spend-cap `429`. |
 | **G** | Prevent concurrent workflows from oversubscribing budgets | **`STRICTLY ENFORCEABLE`** *(local SQLite ledger only: slots, counts, local holds)* / **`BEST-EFFORT`** *(provider-side subscription % burn — `A13` refuted)* | Use SQLite WAL + `BEGIN IMMEDIATE` + `busy_timeout` (never `BEGIN DEFERRED` for RMW!) + `synchronous=FULL` (or boot recovery to `Unknown`). Cannot prevent external out-of-band drain or non-linear token-to-% burn. |
-| **H** | Require explicit authorization before switching models, accounts, or billing modes | **`STRICTLY ENFORCEABLE`** *(inside `harness` state machine)* | No transition mutates `(model_id, account_id, billing_mode)` without an `ExplicitAuthGrant` (also enforces OpenAI §3.1 / anti-evasion policy). External CLI hardening needed: avoid Antigravity `Orchestrator`, note Claude 5.5 hybrid Gemini calls, set Anthropic `CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK=1` + `switchModelsOnFlag: false`, omit `--fallback-model` & `--allow-account-switch`. |
-| **I** | Prevent one account or workspace from accessing another's credentials, artifacts, or data | **`ENFORCEABLE AT ADMISSION TIME`** *(`harness`-internal HTTP/vault/provenance)* / **`CONDITIONAL`** *(with `bwrap`/Landlock + clean staging)* / **`BEST-EFFORT`** *(same-UID external CLIs w/o OS sandbox)* / **`NOT SUPPORTED`** *(Anthropic keyless Console under `CLAUDE_CONFIG_DIR` alone)* | `git worktree` shares `.git/objects`, refs, `config`, & `hooks` (NOT a sandbox). Same-UID subprocesses need `env_clear()`, per-account dirs, `GIT_CONFIG_NOSYSTEM=1`, `GIT_TERMINAL_PROMPT=0`, AND OS namespaces (`bwrap`/Landlock or separate UIDs). Verify target laptop in `S07`. |
+| **H** | Require explicit authorization before switching models, accounts, or billing modes | **`STRICTLY ENFORCEABLE`** *(inside `bifrost` state machine)* | No transition mutates `(model_id, account_id, billing_mode)` without an `ExplicitAuthGrant` (also enforces OpenAI §3.1 / anti-evasion policy). External CLI hardening needed: avoid Antigravity `Orchestrator`, note Claude 5.5 hybrid Gemini calls, set Anthropic `CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK=1` + `switchModelsOnFlag: false`, omit `--fallback-model` & `--allow-account-switch`. |
+| **I** | Prevent one account or workspace from accessing another's credentials, artifacts, or data | **`ENFORCEABLE AT ADMISSION TIME`** *(`bifrost`-internal HTTP/vault/provenance)* / **`CONDITIONAL`** *(with `bwrap`/Landlock + clean staging)* / **`BEST-EFFORT`** *(same-UID external CLIs w/o OS sandbox)* / **`NOT SUPPORTED`** *(Anthropic keyless Console under `CLAUDE_CONFIG_DIR` alone)* | `git worktree` shares `.git/objects`, refs, `config`, & `hooks` (NOT a sandbox). Same-UID subprocesses need `env_clear()`, per-account dirs, `GIT_CONFIG_NOSYSTEM=1`, `GIT_TERMINAL_PROMPT=0`, AND OS namespaces (`bwrap`/Landlock or separate UIDs). Verify target laptop in `S07`. |
 
 ---
 
@@ -68,7 +68,7 @@
 
 ---
 
-- **Confirmed live (`E2` — [S06-part-a-findings.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/google/S06-part-a-findings.md), `agy 1.6.1`, macOS `Darwin 27.3.0 arm64`, personal Google OAuth):**
+- **Confirmed live (`E2` — [S06-part-a-findings.md](spikes/google/S06-part-a-findings.md), `agy 1.6.1`, macOS `Darwin 27.3.0 arm64`, personal Google OAuth):**
   - `agy models` (exit `0`, `17s`, no `--json` flag) returned `gemini-helium-{low,medium,high,xhigh}` (no `4` in slug) and `gemini-4-hydrogen-{low,medium,high,xhigh}`.
   - `agy usage --json` (`17s`) and `--output-format stream-json` (`11s`) consume **0 inference tokens** (`num_turns: 0`, `usage.*: 0`) and return `command.data.groups[].buckets[]` containing `id` (`"gemini-weekly"`, `"gemini-5h"`), `window`, high-precision `remaining_fraction`, and UTC RFC 3339 `reset_time` — **no** machine-readable `models[]` slug list, `reset_in_seconds`, `account_id`, `workspace_id`, `plan_tier`, `observed_at`, pool denominator, or overage/credit fields.
   - Both buckets updated live within 25s during concurrent session activity (`gemini-5h` `-0.001647`, `gemini-weekly` `-0.000412` — single-sample `4.0×` ratio; do not generalize as a constant).
@@ -92,7 +92,7 @@
 - Anthropic rate limits & SDK events: https://platform.claude.com/docs/en/api/rate-limits , https://code.claude.com/docs/en/agent-sdk/python , https://code.claude.com/docs/en/agent-sdk/typescript , https://code.claude.com/docs/en/statusline
 - SQLite WAL / transactions / corruption: https://www.sqlite.org/wal.html , https://www.sqlite.org/lang_transaction.html , https://www.sqlite.org/howtocorrupt.html
 - HTTP `429` & `Retry-After`: https://www.rfc-editor.org/rfc/rfc6585 , https://www.rfc-editor.org/rfc/rfc9110
-- Full per-URL index verified `2026-12-21`: [verification.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/verification.md)
+- Full per-URL index verified `2026-12-21`: [verification.md](spikes/verification.md)
 
 ## Coordinator feasibility follow-up · 2026-12-29
 

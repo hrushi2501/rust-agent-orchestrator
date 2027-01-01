@@ -1,5 +1,5 @@
 /-
-  Harness.Quota
+  Bifrost.Quota
   Local admission and reservation ledger model.
 
   IMPORTANT BOUNDARY (R01/R02 Assumption A13):
@@ -12,9 +12,9 @@
   - A12: Many-to-one `task → bucket_id` bindings evaluated conjunctively.
 -/
 
-import Harness.Workflow
+import Bifrost.Workflow
 
-namespace Harness
+namespace Bifrost
 
 /-- First-class observability confidence state for a quota bucket (A09). -/
 inductive QuotaConfidence where
@@ -99,4 +99,4 @@ def reconcileBucket (b : QuotaBucket) (reservedAmount : Nat) (actualUsed : Nat) 
   let updated := min b.limit (released + actualUsed)
   { b with reserved := updated }
 
-end Harness
+end Bifrost

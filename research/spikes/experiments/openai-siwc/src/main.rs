@@ -27,7 +27,7 @@ const MODELS_URL: &str = "https://api.openai.com/v1/models";
 const RESPONSES_URL: &str = "https://api.openai.com/v1/responses";
 const RESOURCE: &str = "https://api.openai.com/v1";
 const DYNAMIC_CLIENT_ID: &str = "dynamic_agent_client";
-const AGENT_NAME_HINT: &str = "harness_siwc_spike";
+const AGENT_NAME_HINT: &str = "bifrost_siwc_spike";
 const SCOPES: &str = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const REQUIRED_SCOPE: &str = "chatgpt.tokens.use.direct";
 

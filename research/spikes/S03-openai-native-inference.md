@@ -23,7 +23,7 @@ Validate end-to-end SIWC subscription-backed `POST https://api.openai.com/v1/res
 - `https://developers.openai.com/api/docs/guides/function-calling.md`
 - `https://developers.openai.com/api/docs/guides/reasoning.md`
 - `https://developers.openai.com/api/reference/resources/responses/methods/cancel.md`
-- Worker report: [openai/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/openai/research.md)
+- Worker report: [openai/research.md](openai/research.md)
 
 ## 4. Prerequisites
 
@@ -69,7 +69,7 @@ Validate end-to-end SIWC subscription-backed `POST https://api.openai.com/v1/res
 
 - **`403 subscription_sharing_user_not_eligible` / `403` admission `{"detail": ...}`:** Stop immediately — do not retry or loop OAuth.
 - **`429 subscription_sharing_usage_limit_exceeded`:** Stop immediately, check `Settings > Usage > App limits`, record exact headers & JSON body.
-- **`response.failed` mid-stream:** Capture exact event payload; confirm harness must NOT commit results on HTTP `200` alone.
+- **`response.failed` mid-stream:** Capture exact event payload; confirm bifrost must NOT commit results on HTTP `200` alone.
 - **No tool-calling shape accepted:** **A02** fails — OpenAI native adapter cannot run tool-calling agent loops and must fall back to Codex app-server or API billing.
 
 ## 10. Security Considerations
@@ -84,7 +84,7 @@ Validate end-to-end SIWC subscription-backed `POST https://api.openai.com/v1/res
 
 ## 12. Expected Architecture Impact
 
-- Unblocks design of `harness-providers/openai` Responses API client (exact tool schema serializer, `instructions` mapper, `reasoning.effort` validator, SSE terminal-state parser, client-side turn/token caps replacing forbidden `max_output_tokens`/`max_tool_calls`).
+- Unblocks design of `bifrost-providers/openai` Responses API client (exact tool schema serializer, `instructions` mapper, `reasoning.effort` validator, SSE terminal-state parser, client-side turn/token caps replacing forbidden `max_output_tokens`/`max_tool_calls`).
 
 ## 13. Alternative Approach if Unsuccessful
 

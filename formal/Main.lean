@@ -1,4 +1,4 @@
-import Harness.Vectors
+import Bifrost.Vectors
 
 def main : IO Unit := do
-  IO.println Harness.generateConformanceVectors
+  IO.println Bifrost.generateConformanceVectors

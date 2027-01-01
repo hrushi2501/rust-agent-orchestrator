@@ -21,7 +21,7 @@ Capture exact live (redacted) output of `agy models`, `agy usage` (text), `agy u
 - `https://antigravity.google/docs/cli/statusline.md` (`quota` object reference schema)
 - `https://antigravity.google/docs/models.md` , `plans.md` , `workspace.md`
 - `https://antigravity.google/docs/changelog.md` (`v1.5.22`, `v1.5.25`, `v1.5.27`, `v1.5.28`, `v1.5.30`)
-- Worker report: [google/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/google/research.md)
+- Worker report: [google/research.md](google/research.md)
 
 ## 4. Prerequisites
 
@@ -84,7 +84,7 @@ Capture exact live (redacted) output of `agy models`, `agy usage` (text), `agy u
 
 ## 12. Expected Architecture Impact
 
-- Defines the defensive parser for `harness-providers/antigravity` quota polling (missing `remaining_*` → `Unknown`, never `0` or `1`!).
+- Defines the defensive parser for `bifrost-providers/antigravity` quota polling (missing `remaining_*` → `Unknown`, never `0` or `1`!).
 - Sets safe polling TTL / staleness window for Scenario **E** (`Unknown`/`Stale` fail-closed) and Scenario **F** (`reset_time` pause scheduling).
 - Confirms `model → bucket_id` bindings for shared Gemini vs Claude/GPT pools (`A12`).
 

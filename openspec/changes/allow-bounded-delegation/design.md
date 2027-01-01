@@ -21,5 +21,5 @@
 
 - S01–S04 still gate Astra. The A03 macOS observation and S05 Linux plan have different scopes. S06 Part A lacks a complete model-to-bucket mapping. S07 must establish isolation. Unsupported routes stay disabled. See [register](../../../docs/assumptions.md).
 - Two calls to the same model can repeat the same mistake. Compare distinct checks against identical solo and fixed-pair fixtures. A slow quota refresh counts toward latency.
-- formal/Harness/Scheduler.lean requires every listed dependency to succeed. Model skipped optional edges explicitly and test vectors before claiming coverage. Keep ordinary joins strict.
+- formal/Bifrost/Scheduler.lean requires every listed dependency to succeed. Model skipped optional edges explicitly and test vectors before claiming coverage. Keep ordinary joins strict.
 - **Owner review:** keep or revise the two-turn design, strict failure on a requested review and permission to export the same sanitized diff to both accounts. Default export is denied.

@@ -1,11 +1,11 @@
 /-
-  Harness.Workflow
+  Bifrost.Workflow
   Core domain identifiers, task definitions, and workflow structures.
-  Keep these types minimal and 1:1 with the planned Rust `harness-protocol`
-  and `harness-workflow` representations.
+  Keep these types minimal and 1:1 with the planned Rust `bifrost-protocol`
+  and `bifrost-workflow` representations.
 -/
 
-namespace Harness
+namespace Bifrost
 
 abbrev TenantId := String
 abbrev AccountId := String
@@ -77,4 +77,4 @@ structure AccountRef where
   tenant : TenantId
   deriving Repr, DecidableEq
 
-end Harness
+end Bifrost

@@ -1,15 +1,15 @@
 /-
-  Harness.Scheduler
+  Bifrost.Scheduler
   Deterministic, dependency-aware task dispatch model combining
   dependency checks, tenant/capability authorization, terminal-state
   guards, and atomic local quota reservations.
 -/
 
-import Harness.Workflow
-import Harness.Authorization
-import Harness.Quota
+import Bifrost.Workflow
+import Bifrost.Authorization
+import Bifrost.Quota
 
-namespace Harness
+namespace Bifrost
 
 /-- Scheduler snapshot for a single workflow run. -/
 structure SchedulerState where
@@ -55,4 +55,4 @@ def dispatch (st : SchedulerState) (p : Principal) (task : TaskDef) :
   else
     none
 
-end Harness
+end Bifrost

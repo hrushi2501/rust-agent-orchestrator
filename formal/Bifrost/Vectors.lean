@@ -1,15 +1,15 @@
 /-
-  Harness.Vectors
+  Bifrost.Vectors
   Deterministic JSON conformance test-vector generator linking the Lean 4
   formal model to future Rust conformance tests.
 -/
 
-import Harness.Workflow
-import Harness.Authorization
-import Harness.Quota
-import Harness.Scheduler
+import Bifrost.Workflow
+import Bifrost.Authorization
+import Bifrost.Quota
+import Bifrost.Scheduler
 
-namespace Harness
+namespace Bifrost
 
 private def jsonBool (b : Bool) : String :=
   if b then "true" else "false"
@@ -149,8 +149,8 @@ def generateConformanceVectors : String :=
     vectorEntry "cancelled_task_no_redispatch" "terminal_state_cannot_dispatch"
       cancelledAllowed "status=cancelled"
   ]
-  "{\n  \"schema_version\": 1,\n  \"source\": \"formal/Harness\",\n  \"vectors\": [\n"
+  "{\n  \"schema_version\": 1,\n  \"source\": \"formal/Bifrost\",\n  \"vectors\": [\n"
     ++ String.intercalate ",\n" entries
     ++ "\n  ]\n}"
 
-end Harness
+end Bifrost

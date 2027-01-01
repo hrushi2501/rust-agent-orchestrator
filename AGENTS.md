@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in `harness`.
+Instructions for AI coding agents working in `bifrost`.
 
 ## Current Phase
 

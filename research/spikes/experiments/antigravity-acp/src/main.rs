@@ -304,14 +304,14 @@ impl AcpClient {
 }
 
 fn prepare_readonly_workspace() -> Result<PathBuf, String> {
-    let dir = env::temp_dir().join(format!("harness-acp-spike-{}", std::process::id()));
+    let dir = env::temp_dir().join(format!("bifrost-acp-spike-{}", std::process::id()));
     if dir.exists() {
         let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(0o755));
         let _ = fs::remove_dir_all(&dir);
     }
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join("README.txt");
-    fs::write(&file, "HARNESS_ACP_OK_42\n").map_err(|e| e.to_string())?;
+    fs::write(&file, "BIFROST_ACP_OK_42\n").map_err(|e| e.to_string())?;
     fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).map_err(|e| e.to_string())?;
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).map_err(|e| e.to_string())?;
     Ok(dir)
@@ -368,7 +368,7 @@ fn run() -> Result<(), String> {
                 "protocolVersion": 1,
                 "clientCapabilities": {},
                 "clientInfo": {
-                    "name": "harness-acp-spike",
+                    "name": "bifrost-acp-spike",
                     "version": "0.1.0"
                 }
             }),
@@ -535,8 +535,8 @@ fn run() -> Result<(), String> {
             println!("[permission events] {:?}", client.permission_events);
             println!("[thought chars] {}", client.streamed_thoughts.len());
             println!(
-                "[exact match check] contains HARNESS_ACP_OK_42 = {}",
-                client.streamed_text.contains("HARNESS_ACP_OK_42")
+                "[exact match check] contains BIFROST_ACP_OK_42 = {}",
+                client.streamed_text.contains("BIFROST_ACP_OK_42")
             );
         }
 
@@ -548,7 +548,7 @@ fn run() -> Result<(), String> {
         let readme_after = fs::read_to_string(ws.join("README.txt")).map_err(|e| e.to_string())?;
         println!(
             "[workspace integrity] entries={entries:?} unmodified={}",
-            readme_after == "HARNESS_ACP_OK_42\n"
+            readme_after == "BIFROST_ACP_OK_42\n"
         );
 
         println!("[6/6] session/close & shutdown...");

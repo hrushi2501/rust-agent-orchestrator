@@ -2,7 +2,7 @@ schema: spec-driven
 skillsScope: project
 
 context: |
-  Project: harness — programmable, subscription-first, heterogeneous agentic coding harness in Rust.
+  Project: bifrost — programmable, subscription-first, heterogeneous agentic coding harness in Rust.
 
   Fixed V1 constraints:
   - Language/architecture: Rust 2024, modular monolith (Lean 4 formal verification later).

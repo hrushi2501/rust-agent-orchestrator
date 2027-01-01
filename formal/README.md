@@ -1,18 +1,18 @@
-# Harness Formal Model (Lean 4)
+# Bifrost Formal Model (Lean 4)
 
-Self-contained Lean 4 + Lake project (no Mathlib, zero external dependencies) modeling the core V1 control-plane invariants for `harness`.
+Self-contained Lean 4 + Lake project (no Mathlib, zero external dependencies) modeling the core V1 control-plane invariants for `bifrost`.
 
 ## Layout
 
 | File | Purpose |
 |---|---|
-| `Harness/Workflow.lean` | Core IDs, `Autonomy` (`A0`–`A4`), `TaskStatus`, `CapabilitySet`, `TaskDef` |
-| `Harness/Authorization.lean` | Tenant/owner boundary, capability intersection, `authorize` |
-| `Harness/Quota.lean` | Local reservation ledger (`A13`), `QuotaConfidence` (`A09`), many-to-one bindings (`A12`) |
-| `Harness/Scheduler.lean` | `SchedulerState`, `canDispatch`, atomic `dispatch` |
-| `Harness/Invariants.lean` | Zero-`sorry` proofs of the five V1 invariants plus R01/R02 safety lemmas |
-| `Harness/Vectors.lean` | Deterministic JSON conformance test-vector generator |
-| `Main.lean` | Executable (`harness-vectors`) that prints JSON vectors to stdout |
+| `Bifrost/Workflow.lean` | Core IDs, `Autonomy` (`A0`–`A4`), `TaskStatus`, `CapabilitySet`, `TaskDef` |
+| `Bifrost/Authorization.lean` | Tenant/owner boundary, capability intersection, `authorize` |
+| `Bifrost/Quota.lean` | Local reservation ledger (`A13`), `QuotaConfidence` (`A09`), many-to-one bindings (`A12`) |
+| `Bifrost/Scheduler.lean` | `SchedulerState`, `canDispatch`, atomic `dispatch` |
+| `Bifrost/Invariants.lean` | Zero-`sorry` proofs of the five V1 invariants plus R01/R02 safety lemmas |
+| `Bifrost/Vectors.lean` | Deterministic JSON conformance test-vector generator |
+| `Main.lean` | Executable (`bifrost-vectors`) that prints JSON vectors to stdout |
 
 ## Theorems
 
@@ -28,7 +28,7 @@ Self-contained Lean 4 + Lake project (no Mathlib, zero external dependencies) mo
 ```sh
 cd formal
 lake build
-lake exe harness-vectors
+lake exe bifrost-vectors
 ```
 
-> **Note:** Lean 4 verifies this formal state-machine model, not SQLite, OS sandboxing, or external provider CLIs. Link proofs to the Rust implementation via the JSON conformance vectors emitted by `harness-vectors`.
+> **Note:** Lean 4 verifies this formal state-machine model, not SQLite, OS sandboxing, or external provider CLIs. Link proofs to the Rust implementation via the JSON conformance vectors emitted by `bifrost-vectors`.

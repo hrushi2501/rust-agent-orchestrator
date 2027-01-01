@@ -21,7 +21,7 @@
 2. **Wrapping the unmodified Claude Code binary (`claude -p`) with an end user's own subscription sits in a nuanced, policy-sensitive zone:**
    - `code.claude.com/docs/en/legal-and-compliance` explicitly states that hosting/running the **unmodified** Claude Code binary under the Commercial Terms is allowed if customers do not remove/disable built-in auth methods and do not pay for/resell/intermediate usage, and that *"Nor does it prevent an end user from signing in to the unmodified Claude Code binary with their own Claude subscription."*
    - Simultaneously, `agent-sdk/overview` bars third-party developers from offering `claude.ai` login or rate limits without prior approval; Consumer Terms restrict automated/non-human access except via API key or where explicitly permitted; and Help Center `13189465` ("Updated this week") warns Anthropic *"reserves the right to draw use of such third-party tools from usage credits rather than subscription limits."*
-   - **Implication for `harness` (A05):** Do **not** build a publicly distributed open-source harness around guaranteed consumer-subscription access without written clarification from Anthropic. Architect provider adapters so **API key / cloud / Linked Billing (API orgs)** are the guaranteed, policy-clean path, while any local `claude` CLI delegation treats subscription mode as user-owned, unmodified-binary execution with explicit risk disclosures.
+   - **Implication for `bifrost` (A05):** Do **not** build a publicly distributed open-source harness around guaranteed consumer-subscription access without written clarification from Anthropic. Architect provider adapters so **API key / cloud / Linked Billing (API orgs)** are the guaranteed, policy-clean path, while any local `claude` CLI delegation treats subscription mode as user-owned, unmodified-binary execution with explicit risk disclosures.
 3. **Claude Platform OAuth ("Sign in with Claude" & "Linked Billing") does NOT grant access to consumer subscriptions.** Linked Billing (`user-profiles-billing-2026-10-01`, Beta Terms eff. Nov 10, 2026) explicitly excludes subscription-only organizations and promotional/monthly API credits; it only bills Claude Console API organizations. (`DOCUMENTED`, E1)
 4. **No standalone pre-flight quota query endpoint/CLI command is documented for consumer subscriptions.** Rate-limit telemetry (`RateLimitEvent` / `SDKRateLimitEvent` / `statusline` `rate_limits`) is **reactive** (emitted during/after API responses inside a session), and the three official schemas **diverge** across Python SDK, TypeScript SDK, and CLI `statusline`. (`CONDITIONAL` / `UNVERIFIED`, E1)
 5. **Headless mode (`claude -p`) has critical silent-billing & silent-fallback traps:**
@@ -59,7 +59,7 @@
 - **Evidence level:** E1 (Ultra `$200/mo` price & `$200` API credit amount came via search summary of `claude.com` pricing — direct pricing HTML not fetched; mark price/credit dollar figure as pending direct verification in S08).
 - **Capability state:** `DOCUMENTED`
 - **Auth/subscription restrictions:** Individual plans governed by Consumer Terms; Team/Enterprise/API governed by Commercial Terms. Monthly API credits bundled with Max/Ultra/Team are **ineligible** for Claude Code, Claude apps, usage credits, and Linked Billing.
-- **Implications for `harness`:** Do not treat "Pro/Max/Ultra" as fixed static specs (Max 5x/20x were renamed to Max/Ultra; Ultra removed the 5h window for verified accounts). Never assume bundled monthly API credits can offset Claude Code usage.
+- **Implications for `bifrost`:** Do not treat "Pro/Max/Ultra" as fixed static specs (Max 5x/20x were renamed to Max/Ultra; Ultra removed the 5h window for verified accounts). Never assume bundled monthly API credits can offset Claude Code usage.
 - **Remaining unknowns:** Exact current Pro/Team/Enterprise pricing figures and exact Ultra API-credit dollar amount from live `claude.com/pricing`. Exact difference between "verified" vs unverified Ultra account temporary limits.
 
 ---
@@ -90,8 +90,8 @@
 - **Version requirement:** Keyless Console sign-in `>= v2.1.242`; `configDirectory` in `auth status` `>= v2.1.268`; `loginExpiresAt` & expiration window `>= v2.1.318`; skip setup login prompt `>= v2.1.290`.
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED` (Linux headless paste-code OAuth & `setup-token` token refresh/expiry behavior on headless laptop still warrant live confirmation in S07/S08).
-- **Auth/subscription restrictions:** OAuth tokens / `claude setup-token` are subject to the third-party restrictions detailed in Sections 9–10. `harness` must never read or parse `.credentials.json`.
-- **Implications for `harness`:** For A07 (headless Linux secret storage), Claude Code natively relies on `0600` plaintext JSON — it does **not** require a desktop keyring daemon, nor does it encrypt `.credentials.json` at rest. If `harness` invokes `claude`, the user runs `claude auth login` (copy URL / paste code) or manages `CLAUDE_CODE_OAUTH_TOKEN` themselves.
+- **Auth/subscription restrictions:** OAuth tokens / `claude setup-token` are subject to the third-party restrictions detailed in Sections 9–10. `bifrost` must never read or parse `.credentials.json`.
+- **Implications for `bifrost`:** For A07 (headless Linux secret storage), Claude Code natively relies on `0600` plaintext JSON — it does **not** require a desktop keyring daemon, nor does it encrypt `.credentials.json` at rest. If `bifrost` invokes `claude`, the user runs `claude auth login` (copy URL / paste code) or manages `CLAUDE_CODE_OAUTH_TOKEN` themselves.
 - **Remaining unknowns:** Exact full JSON schema of `claude auth status` (other fields like `email`, `orgId`, `subscriptionType` were not enumerated in the CLI reference table inspected). Exact refresh-token lifetime for `claude.ai` logins vs `setup-token` 1-year token, and whether `CLAUDE_CODE_OAUTH_TOKEN` triggers a different entitlement/rate-limit header behavior than `/login`.
 
 ---
@@ -111,7 +111,7 @@
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED` (for API key / 3P cloud); `RESTRICTED` (for consumer subscription OAuth in third-party products).
 - **Auth/subscription restrictions:** Explicit warning in both `overview` and `quickstart`: *"Unless previously approved, Anthropic does not allow third party developers to offer claude.ai login or rate limits for their products, including agents built on the Claude Agent SDK. Use the API key authentication methods described in the Quickstart instead."* Governed by **Commercial Terms of Service**.
-- **Implications for `harness`:** Since `harness` is Rust 2024 on a resource-constrained headless Linux machine, embedding Python/Node just to wrap the Agent SDK binary adds unnecessary runtime bloat — invoking the official `claude` binary directly (if/where permitted) or calling the Messages API directly is leaner and aligns with official guidance.
+- **Implications for `bifrost`:** Since `bifrost` is Rust 2024 on a resource-constrained headless Linux machine, embedding Python/Node just to wrap the Agent SDK binary adds unnecessary runtime bloat — invoking the official `claude` binary directly (if/where permitted) or calling the Messages API directly is leaner and aligns with official guidance.
 - **Remaining unknowns:** Exact binary footprint/RAM overhead of Claude Code CLI on the target old laptop.
 
 ---
@@ -136,7 +136,7 @@
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED`
 - **Auth/subscription restrictions:** Notice the looming compatibility break: `--bare` does **not** support subscription OAuth (`claude.ai` or `CLAUDE_CODE_OAUTH_TOKEN`), and docs explicitly warn `--bare` *"will become the default for `-p` in a future release."*
-- **Implications for `harness`:**
+- **Implications for `bifrost`:**
   1. Never trust `json.subtype == "success"` alone — always check `is_error` (API errors such as failed login or rate limit can set `is_error: true` while `subtype` is still `"success"`).
   2. Non-bare `-p` on untrusted repos is a local code-execution hazard (auto-runs `.claude/settings.json` hooks and `.mcp.json`).
   3. Future Claude Code versions making `--bare` default for `-p` could break subscription-backed `-p` automation entirely unless Anthropic changes `--bare` or keeps an explicit opt-out.
@@ -166,7 +166,7 @@
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED`
 - **Auth/subscription restrictions:** Same as Sections 3–4 (no restriction on API key/3P; third-party consumer subscription restrictions apply).
-- **Implications for `harness`:** Rust can drive `claude -p --input-format stream-json --output-format stream-json --verbose` via stdin/stdout pipes directly. Check `system/init.capabilities`, `plugin_errors`, and `mcp_server_errors` (since stderr warnings are suppressed when stderr is captured!).
+- **Implications for `bifrost`:** Rust can drive `claude -p --input-format stream-json --output-format stream-json --verbose` via stdin/stdout pipes directly. Check `system/init.capabilities`, `plugin_errors`, and `mcp_server_errors` (since stderr warnings are suppressed when stderr is captured!).
 - **Remaining unknowns:** Exact wire-format JSON emitted by CLI `claude -p --output-format stream-json` for `rate_limit_event` (snake_case vs camelCase — see Section 14 discrepancy!).
 
 ---
@@ -187,7 +187,7 @@
 - **Evidence level:** E1 (also confirmed `GET https://api.anthropic.com/v1/models` unauthenticated returns HTTP `401`).
 - **Capability state:** `DOCUMENTED`
 - **Auth/subscription restrictions:** Governed by Commercial Terms. No restriction on building third-party/open-source Rust harnesses against the Messages API with user-supplied API keys or WIF.
-- **Implications for `harness`:** Cleanest, lowest-dependency, fully policy-compliant backend for Rust 2024 (direct HTTPS/SSE, zero bundled Node/Python/CLI binary, exact `system` prompt, exact model discovery via `/v1/models`, exact token-bucket response headers, explicit spend limits).
+- **Implications for `bifrost`:** Cleanest, lowest-dependency, fully policy-compliant backend for Rust 2024 (direct HTTPS/SSE, zero bundled Node/Python/CLI binary, exact `system` prompt, exact model discovery via `/v1/models`, exact token-bucket response headers, explicit spend limits).
 - **Remaining unknowns:** None for R01; API-tier ramp limits and cache-aware ITPM must be tracked in policy logic.
 
 ---
@@ -213,7 +213,7 @@
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED`
 - **Auth/subscription restrictions:** Critical billing boundary — mixing credentials causes silent billing shifts.
-- **Implications for `harness`:** Subprocess spawning for Claude Code MUST use an **explicit allowlisted environment** (never blindly inherit `os::vars()`). To run strictly in subscription mode, strip `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `CLAUDE_CODE_USE_*`, and verify `claude auth status` reports `authMethod: "claude.ai"` or `"oauth_token"` before dispatch.
+- **Implications for `bifrost`:** Subprocess spawning for Claude Code MUST use an **explicit allowlisted environment** (never blindly inherit `os::vars()`). To run strictly in subscription mode, strip `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `CLAUDE_CODE_USE_*`, and verify `claude auth status` reports `authMethod: "claude.ai"` or `"oauth_token"` before dispatch.
 - **Remaining unknowns:** Exact behavior if a saved API key from an earlier `/login` Console choice coexists with an expired `claude.ai` login (docs warn expired `claude.ai` login can fall back to another saved credential like an `ant auth login` profile, billed to that org!).
 
 ---
@@ -238,7 +238,7 @@
 - **Evidence level:** E1
 - **Capability state:** `CONDITIONAL` (Beta; API orgs only); `UNSUPPORTED` (for consumer subscription billing).
 - **Auth/subscription restrictions:** Operator needs a direct-billed Claude Console org + WIF identity provider; does not fit a standalone open-source binary run locally by an individual user (which has no central operator org) and **cannot** access Pro/Max/Ultra subscriptions.
-- **Implications for `harness`:** Do **not** conflate Anthropic's "Linked Billing" or "Sign in with Claude" with consumer subscription OAuth sharing. Neither solves V1's single-user, self-hosted, subscription-first goal.
+- **Implications for `bifrost`:** Do **not** conflate Anthropic's "Linked Billing" or "Sign in with Claude" with consumer subscription OAuth sharing. Neither solves V1's single-user, self-hosted, subscription-first goal.
 - **Remaining unknowns:** Whether Linked Billing exits beta in 2027 or expands to subscription/individual plans (no commitment documented).
 
 ---
@@ -265,12 +265,12 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
 
 ---
 
-### 10. Critical Question: Can Publicly Distributed, Self-Hosted Open-Source `harness` Legitimately Access Claude Subscriptions?
+### 10. Critical Question: Can Publicly Distributed, Self-Hosted Open-Source `bifrost` Legitimately Access Claude Subscriptions?
 
 | Integration Path | Legitimacy / Status | Primary Source Basis | Risk / Notes |
 |---|---|---|---|
 | **A. Direct OAuth token extraction / replaying consumer tokens / client spoofing against internal endpoints** | **`UNSUPPORTED` / `RESTRICTED` (PROHIBITED)** | Consumer Terms Sec. 2–3; AUP (Dec 8, 2026); `legal-and-compliance`; `support 13189465` | Violates Terms & AUP; risks account suspension/termination without notice. **Must NOT be implemented or recommended.** |
-| **B. Wrapping unmodified Claude Code CLI (`claude -p`), user authenticates directly via Claude Code's own `/login` or `claude setup-token`; `harness` never reads/stores/proxies tokens** | **`CONDITIONAL` (Ambiguous for open-source automated harness)** | `legal-and-compliance` carve-out vs. Consumer Terms Sec. 3 vs. `support 13189465` vs. `headless.md` `--bare` warning | Technically closer to permitted unmodified-binary hosting, **but**: (1) `harness` is an automated/non-human orchestrator, (2) `support 13189465` says Anthropic may divert third-party open-source tools to usage credits, (3) `--bare` (future `-p` default) does not accept OAuth/subscription login, (4) cannot bundle/modify the Claude Code binary or disable auth methods, (5) cannot use "Claude Code" branding. Requires written confirmation from Anthropic Sales/Legal before relying on this as a public product promise. |
+| **B. Wrapping unmodified Claude Code CLI (`claude -p`), user authenticates directly via Claude Code's own `/login` or `claude setup-token`; `bifrost` never reads/stores/proxies tokens** | **`CONDITIONAL` (Ambiguous for open-source automated harness)** | `legal-and-compliance` carve-out vs. Consumer Terms Sec. 3 vs. `support 13189465` vs. `headless.md` `--bare` warning | Technically closer to permitted unmodified-binary hosting, **but**: (1) `bifrost` is an automated/non-human orchestrator, (2) `support 13189465` says Anthropic may divert third-party open-source tools to usage credits, (3) `--bare` (future `-p` default) does not accept OAuth/subscription login, (4) cannot bundle/modify the Claude Code binary or disable auth methods, (5) cannot use "Claude Code" branding. Requires written confirmation from Anthropic Sales/Legal before relying on this as a public product promise. |
 | **C. Wrapping Claude Agent SDK (Python/TS) with consumer subscription login** | **`RESTRICTED`** | `agent-sdk/overview`, `agent-sdk/quickstart` | Explicitly disallowed for third-party developers without prior approval; Commercial Terms apply. Also adds Node/Python runtime overhead incompatible with minimal Rust headless target. |
 | **D. Raw Messages API / API key (`ANTHROPIC_API_KEY` or user's WIF / 3P cloud)** | **`DOCUMENTED` / `PERMITTED`** | Commercial Terms; `platform.claude.com/docs/en/api/overview`; `support 13189465` | Explicitly recommended path for third-party & open-source tools. Pay-per-token (not flat subscription). |
 | **E. Claude Platform OAuth Linked Billing** | **`DOCUMENTED` (Beta) for API orgs; `UNSUPPORTED` for subscriptions** | `linked-billing.md`; Linked Billing Beta Terms (Nov 10, 2026) | Only for hosted SaaS/operators billing customers' direct-paid Console API orgs. Does not apply to individual consumer subscriptions or standalone self-hosted CLI binaries. |
@@ -302,7 +302,7 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED` (API `/v1/models`); `UNVERIFIED` / `UNSUPPORTED` (automated CLI subscription model discovery).
 - **Auth/subscription restrictions:** `/v1/models` requires Console API auth (`401` unauthenticated); not documented for consumer OAuth tokens.
-- **Implications for `harness`:** Do not hardcode aliases (`opus`, `sonnet`) in deterministic TOML workflows — aliases silently drift across releases and providers! Use pinned IDs (`claude-opus-5-5`, etc.) and handle model deprecation/removal (like Sonnet 4.6 Dec 17, 2026). On Claude Code subscription mode, treat model availability as static-configured + runtime-error-checked (`model_not_found` / unavailable fallback disabled).
+- **Implications for `bifrost`:** Do not hardcode aliases (`opus`, `sonnet`) in deterministic TOML workflows — aliases silently drift across releases and providers! Use pinned IDs (`claude-opus-5-5`, etc.) and handle model deprecation/removal (like Sonnet 4.6 Dec 17, 2026). On Claude Code subscription mode, treat model availability as static-configured + runtime-error-checked (`model_not_found` / unavailable fallback disabled).
 - **Remaining unknowns:** Whether `system/init` or any undocumented/non-interactive slash command exposes entitled models per account in Claude Code.
 
 ---
@@ -328,7 +328,7 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED` (API: exact; CLI/SDK: customizable with caveats on injected reminders/tool descriptions/snapshot caching).
 - **Auth/subscription restrictions:** None specific beyond Section 9.
-- **Implications for `harness` (A06):** Enforceability is **backend-dependent**: exact on Messages API; high-but-leaky on Claude Code unless `CLAUDE_CODE_DISABLE_*`, `attribution`, and `--system-prompt-snapshot off` are explicitly managed. Always verify with `OTEL_LOG_RAW_API_BODIES=file:<dir>` or local proxy during S08 if strict prompt determinism is needed.
+- **Implications for `bifrost` (A06):** Enforceability is **backend-dependent**: exact on Messages API; high-but-leaky on Claude Code unless `CLAUDE_CODE_DISABLE_*`, `attribution`, and `--system-prompt-snapshot off` are explicitly managed. Always verify with `OTEL_LOG_RAW_API_BODIES=file:<dir>` or local proxy during S08 if strict prompt determinism is needed.
 - **Remaining unknowns:** Whether `--system-prompt` on subscription OAuth alters any server-side request validation or system-reminder tagging on Anthropic's servers (verify in S08).
 
 ---
@@ -351,7 +351,7 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED`
 - **Auth/subscription restrictions:** N/A.
-- **Implications for `harness`:** For deterministic cancellation in Rust, prefer `SIGINT` (or SDK `interrupt` control message if confirmed stable) to get a clean end-of-turn before escalating to `SIGTERM` (expect exit 143 and no `result` record). Always keep stdout drained to prevent background work abortion. Note `message_delta.usage` on API SSE is **cumulative**, not incremental — don't double-count!
+- **Implications for `bifrost`:** For deterministic cancellation in Rust, prefer `SIGINT` (or SDK `interrupt` control message if confirmed stable) to get a clean end-of-turn before escalating to `SIGTERM` (expect exit 143 and no `result` record). Always keep stdout drained to prevent background work abortion. Note `message_delta.usage` on API SSE is **cumulative**, not incremental — don't double-count!
 - **Remaining unknowns:** Exact stdin JSON control-message protocol for `interrupt()` when driving `claude -p --input-format stream-json` from Rust without the TS/Python SDKs (not documented on `headless.md`).
 
 ---
@@ -428,8 +428,8 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
 - **Version requirement:** `credits_required` fields `>= v2.1.181`; `overageEnabled` `>= v2.1.295`; `api_retry.usage_limit` `>= v2.1.348`; `spend_limit` `>= v2.1.251`/`v2.1.284`.
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED` (API headers, SDK/statusline schemas); `UNSUPPORTED` (pre-flight read-only subscription quota query endpoint/CLI flag); `INCONCLUSIVE` (exact CLI `stream-json` casing/fields for `rate_limit_event` & full unified headers — verify in S08).
-- **Auth/subscription restrictions:** Subscription utilization is only observable inside an active authenticated session (and `harness` should not query undocumented internal endpoints).
-- **Implications for `harness` (A09):** Refutes any assumption that exact pre-flight subscription quota is universally observable! Always store `observed_at`, `source`, `confidence`, and handle unit normalization carefully (`utilization` `0.0–1.0` vs `used_percentage` `0–100`). Do **not** assume `total_cost_usd` or token counts map linearly to subscription percentage.
+- **Auth/subscription restrictions:** Subscription utilization is only observable inside an active authenticated session (and `bifrost` should not query undocumented internal endpoints).
+- **Implications for `bifrost` (A09):** Refutes any assumption that exact pre-flight subscription quota is universally observable! Always store `observed_at`, `source`, `confidence`, and handle unit normalization carefully (`utilization` `0.0–1.0` vs `used_percentage` `0–100`). Do **not** assume `total_cost_usd` or token counts map linearly to subscription percentage.
 - **Remaining unknowns:** Exact raw JSON line emitted by `claude -p --output-format stream-json --verbose` for `rate_limit_event` (whether `resetsAt` vs `resets_at`, whether `rate_limit_type` and `overage_*` are present, whether emitted on every turn or only on warning/reject). Whether `claude -p "/usage"` yields parseable fields (unreliable — documented as `SDKAssistantMessage` prose).
 
 ---
@@ -457,7 +457,7 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED`
 - **Auth/subscription restrictions:** N/A.
-- **Implications for `harness` (A12):** **REFUTED** as a general claim. Models within one Anthropic subscription do **NOT** have independent quotas: ALL models share `five_hour` (except verified Ultra) and `seven_day` weekly pools, while Opus, Sonnet, and Fable *can additionally* have model-family weekly caps. Furthermore, `claude.ai` web/Desktop/Duet/IDE draw from the same pool. Normalize buckets as a **multi-constraint hierarchy** (shared account-level + optional model-family buckets) where effective remaining headroom is constrained by ALL applicable buckets.
+- **Implications for `bifrost` (A12):** **REFUTED** as a general claim. Models within one Anthropic subscription do **NOT** have independent quotas: ALL models share `five_hour` (except verified Ultra) and `seven_day` weekly pools, while Opus, Sonnet, and Fable *can additionally* have model-family weekly caps. Furthermore, `claude.ai` web/Desktop/Duet/IDE draw from the same pool. Normalize buckets as a **multi-constraint hierarchy** (shared account-level + optional model-family buckets) where effective remaining headroom is constrained by ALL applicable buckets.
 - **Remaining unknowns:** Exact `rate_limit_type` identifier for Fable weekly limits in `RateLimitEvent`. Whether `seven_day_opus` / `seven_day_sonnet` are active on Pro vs Max vs Ultra in late 2026.
 
 ---
@@ -487,7 +487,7 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
 - **Evidence level:** E1
 - **Capability state:** `DOCUMENTED` (traps & settings); `UNSUPPORTED` (CLI flag to suppress account-level usage credits overflow).
 - **Auth/subscription restrictions:** Note Help Center `13189465` explicitly states Anthropic reserves the right to draw third-party tool usage from usage credits if enabled!
-- **Implications for `harness` (A13):** **REFUTED** as a hard local guarantee! Provider-side budget overshoot *cannot* always be prevented locally because: (1) tokens don't map linearly to subscription %, (2) out-of-band `claude.ai`/Desktop/IDE traffic shares the same pool, (3) `--max-budget-usd` is a lagging client-side estimate, (4) in-flight requests and wrap-up allowances complete after crossing a boundary, and (5) enabled web-side usage credits overflow seamlessly without a CLI block.
+- **Implications for `bifrost` (A13):** **REFUTED** as a hard local guarantee! Provider-side budget overshoot *cannot* always be prevented locally because: (1) tokens don't map linearly to subscription %, (2) out-of-band `claude.ai`/Desktop/IDE traffic shares the same pool, (3) `--max-budget-usd` is a lagging client-side estimate, (4) in-flight requests and wrap-up allowances complete after crossing a boundary, and (5) enabled web-side usage credits overflow seamlessly without a CLI block.
 - **Remaining unknowns:** Whether `rate_limit_event.rate_limit_info.overageEnabled` (`v2.1.295+`) is emitted early enough (e.g., on `allowed` or only `allowed_warning`) to abort before crossing 100%, and whether setting `monthly spend limit = $0` on `claude.ai/settings/usage` cleanly returns `credits_required` rather than charging.
 
 ---
@@ -502,7 +502,7 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
     3. **Linux storage is plaintext `0600` `.credentials.json`** — no desktop keyring daemon required (good for headless old laptop!), but no built-in encryption at rest; any process running as the same Unix UID can read every account's `CLAUDE_CONFIG_DIR`.
     4. **Concurrent session lock & network FS bugs:** Changelog documents a credentials lock during token renewal when multiple sessions share an Anthropic profile login, and notes that pre-`v2.1.318` saving `.credentials.json` on a full network FS could wipe a valid login.
     5. **Session cross-account guard:** `--allow-account-switch` (`v2.1.341+`) is off by default, meaning `claude -p --resume`/`--continue` stops with an error if the active sign-in differs from the session's original sign-in.
-  - **Policy caveat on multiple accounts:** Having separate personal and work accounts is officially documented (`authentication.md#log-in-with-multiple-accounts`). However, **Consumer Terms** prohibit sharing accounts with others, and **AUP (Dec 8, 2026)** prohibits *"Coordinate malicious activity across multiple accounts, or create multiple accounts, to avoid detection, circumvent product guardrails..."* — so `harness` must **never** implement automatic multi-account rotation/pooling to evade rate limits!
+  - **Policy caveat on multiple accounts:** Having separate personal and work accounts is officially documented (`authentication.md#log-in-with-multiple-accounts`). However, **Consumer Terms** prohibit sharing accounts with others, and **AUP (Dec 8, 2026)** prohibits *"Coordinate malicious activity across multiple accounts, or create multiple accounts, to avoid detection, circumvent product guardrails..."* — so `bifrost` must **never** implement automatic multi-account rotation/pooling to evade rate limits!
 - **Exact official source URLs:**
   - `https://code.claude.com/docs/en/authentication` (sections: *Log in with multiple accounts*, *Credential management*, *Anthropic profiles and federation credentials*)
   - `https://code.claude.com/docs/en/env-vars` (row: `CLAUDE_CONFIG_DIR`)
@@ -515,7 +515,7 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
 - **Evidence level:** E1
 - **Capability state:** `CONDITIONAL` (works for `claude.ai` logins & API keys; `UNSUPPORTED` for multiple keyless Console profiles via `CLAUDE_CONFIG_DIR` alone; concurrency on two *different* `CLAUDE_CONFIG_DIR`s needs live confirmation in S07).
 - **Auth/subscription restrictions:** Explicit user authorization required before switching accounts (Scenario H); no rate-limit-evasion rotation.
-- **Implications for `harness` (A07):** On a headless Linux laptop, `harness` should give each account its own `CLAUDE_CONFIG_DIR` (ideally isolated further by separate OS user / bubblewrap / mount namespace if hard isolation is desired, since `0600` under one UID only protects against other UIDs). Never read `.credentials.json` directly. Treat `ANTHROPIC_CONFIG` / `~/.config/anthropic` profiles as non-isolated unless overridden per-process (`XDG_CONFIG_HOME` — **unverified**, do not assume without testing in S07!).
+- **Implications for `bifrost` (A07):** On a headless Linux laptop, `bifrost` should give each account its own `CLAUDE_CONFIG_DIR` (ideally isolated further by separate OS user / bubblewrap / mount namespace if hard isolation is desired, since `0600` under one UID only protects against other UIDs). Never read `.credentials.json` directly. Treat `ANTHROPIC_CONFIG` / `~/.config/anthropic` profiles as non-isolated unless overridden per-process (`XDG_CONFIG_HOME` — **unverified**, do not assume without testing in S07!).
 - **Remaining unknowns:** Whether `XDG_CONFIG_HOME` isolates `~/.config/anthropic` keyless Console profiles. Whether running two concurrent `claude -p` processes with two distinct `CLAUDE_CONFIG_DIR`s has any hidden shared state (e.g., `~/.claude.json` global config or lock files).
 
 ---
@@ -527,11 +527,11 @@ Multiple primary sources govern this topic, with **material nuance and tightenin
 | Scenario | Classification | Why (Grounded in E1 Evidence) |
 |---|---|---|
 | **B:** Do not use Opus when its applicable remaining quota is below 50%, unless explicitly approved. | **`BEST-EFFORT`** *(+ `REQUIRES EXPERIMENT`)* | Subscription utilization is reactive only — `statusline` emits **nothing** before the first API response in a session, and there is no documented standalone pre-flight quota endpoint. Furthermore, Opus is constrained by **multiple** windows simultaneously (`five_hour` on Pro/Max, `seven_day` shared, and potentially `seven_day_opus`), and TS SDK docs omit `rateLimitType`. Can enforce only from a *cached* recent observation (which may be stale due to web/Desktop/IDE usage). |
-| **D:** Never silently consume paid API credits / extra usage overages. | **`BEST-EFFORT`** *(admission-time for env vars; `UNSUPPORTED` for account-side usage credits)* | Harness *can* strictly scrub `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_USE_*`, profiles, refuse `--bare`, reject `[1m]` variants, and block Fable in `-p` (which **silently bills usage credits without asking**). However, **no CLI flag disables web-side usage credits** if enabled on `claude.ai/settings/usage`, and `support 13189465` reserves the right to bill third-party tools from usage credits! `overageEnabled` only appears on `allowed_warning` (`v2.1.295+`). |
-| **E:** Block premium model when required quota is unknown or stale. | **`ENFORCEABLE AT ADMISSION TIME`** | Local fail-closed admission control inside `harness`: because `harness` decides whether to launch the subprocess/request, if no fresh authoritative quota observation exists (e.g., cold start with no cached `RateLimitInfo` within TTL), `harness` can strictly block Opus/Fable and require explicit override. (Note: on a cold start, this will block by default until observed!) |
-| **F:** Pause execution until provider-reported reset time. | **`ENFORCEABLE AT ADMISSION TIME`** | Structured reset timestamps exist (`resets_at`/`resetsAt` Unix seconds on `RateLimitEvent`/`statusline`/`api_retry.usage_limit`, RFC 3339 `anthropic-ratelimit-*-reset` & `retry-after` on API). **Caveats:** API spend-cap 429 carries **no** `retry-after`; Claude Code's built-in `autoContinueAtUsageLimit` only works in interactive sessions (not `-p`) and skips resets >24h. Harness must implement its own persistent pause/resume scheduler. |
-| **G:** Prevent concurrent workflows from oversubscribing local budgets. | **`BEST-EFFORT`** | Harness can enforce local concurrency caps and API-dollar reservation budgets, **but** cannot strictly bound subscription % consumption because (1) tokens do not map linearly to %, (2) out-of-band `claude.ai`/Desktop/IDE/Duet sessions share the exact same pool, (3) `total_cost_usd` is a client-side estimate, and (4) in-flight subagents/turns can overshoot. |
-| **H:** Require explicit authorization before switching models/accounts/billing modes. | **`ENFORCEABLE AT ADMISSION TIME`** *(with hardening; `REQUIRES EXPERIMENT` for edge cases)* | Harness controls `--model` (use pinned IDs, not aliases), strips billing env vars, omits `--fallback-model`, sets `CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK=1` (`v2.1.285+`), sets `switchModelsOnFlag: false` (so `-p` and subagents `v2.1.318+` fail instead of switching), pins `CLAUDE_CONFIG_DIR`, and omits `--allow-account-switch` (`v2.1.341+`). Verify in S08 that no server-side fallback or expired-login credential fallback bypasses these. |
+| **D:** Never silently consume paid API credits / extra usage overages. | **`BEST-EFFORT`** *(admission-time for env vars; `UNSUPPORTED` for account-side usage credits)* | Bifrost *can* strictly scrub `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_USE_*`, profiles, refuse `--bare`, reject `[1m]` variants, and block Fable in `-p` (which **silently bills usage credits without asking**). However, **no CLI flag disables web-side usage credits** if enabled on `claude.ai/settings/usage`, and `support 13189465` reserves the right to bill third-party tools from usage credits! `overageEnabled` only appears on `allowed_warning` (`v2.1.295+`). |
+| **E:** Block premium model when required quota is unknown or stale. | **`ENFORCEABLE AT ADMISSION TIME`** | Local fail-closed admission control inside `bifrost`: because `bifrost` decides whether to launch the subprocess/request, if no fresh authoritative quota observation exists (e.g., cold start with no cached `RateLimitInfo` within TTL), `bifrost` can strictly block Opus/Fable and require explicit override. (Note: on a cold start, this will block by default until observed!) |
+| **F:** Pause execution until provider-reported reset time. | **`ENFORCEABLE AT ADMISSION TIME`** | Structured reset timestamps exist (`resets_at`/`resetsAt` Unix seconds on `RateLimitEvent`/`statusline`/`api_retry.usage_limit`, RFC 3339 `anthropic-ratelimit-*-reset` & `retry-after` on API). **Caveats:** API spend-cap 429 carries **no** `retry-after`; Claude Code's built-in `autoContinueAtUsageLimit` only works in interactive sessions (not `-p`) and skips resets >24h. Bifrost must implement its own persistent pause/resume scheduler. |
+| **G:** Prevent concurrent workflows from oversubscribing local budgets. | **`BEST-EFFORT`** | Bifrost can enforce local concurrency caps and API-dollar reservation budgets, **but** cannot strictly bound subscription % consumption because (1) tokens do not map linearly to %, (2) out-of-band `claude.ai`/Desktop/IDE/Duet sessions share the exact same pool, (3) `total_cost_usd` is a client-side estimate, and (4) in-flight subagents/turns can overshoot. |
+| **H:** Require explicit authorization before switching models/accounts/billing modes. | **`ENFORCEABLE AT ADMISSION TIME`** *(with hardening; `REQUIRES EXPERIMENT` for edge cases)* | Bifrost controls `--model` (use pinned IDs, not aliases), strips billing env vars, omits `--fallback-model`, sets `CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK=1` (`v2.1.285+`), sets `switchModelsOnFlag: false` (so `-p` and subagents `v2.1.318+` fail instead of switching), pins `CLAUDE_CONFIG_DIR`, and omits `--allow-account-switch` (`v2.1.341+`). Verify in S08 that no server-side fallback or expired-login credential fallback bypasses these. |
 | **I:** Prevent cross-account/workspace credential/artifact access. | **`ENFORCEABLE AT ADMISSION TIME`** *(for `claude.ai`/API via `CLAUDE_CONFIG_DIR` + OS isolation)* / **`NOT SUPPORTED`** *(for keyless Console profiles via `CLAUDE_CONFIG_DIR` alone)* | Separate `CLAUDE_CONFIG_DIR` isolates `claude.ai` `.credentials.json`, settings, history, and plugins (and stops loading `~/.claude` instructions). **However:** plaintext `0600` files under one Linux UID need OS-user/container/namespace sandboxing for hard isolation against compromised child tools, and keyless Console `user_oauth` profiles live in `~/.config/anthropic` (not isolated by `CLAUDE_CONFIG_DIR`). |
 
 ---

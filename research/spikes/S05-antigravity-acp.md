@@ -24,14 +24,14 @@ Verify `agy` (`>= v1.5.30`) headless CLI and `agy acp` (`--process-per-session`)
 - `https://antigravity.google/docs/subagents.md` (`excludeDefaultComponents`, known tool-name hang issue)
 - `https://antigravity.google/docs/permissions.md` , `sandbox.md` , `hooks.md` , `cli/reference.md`
 - `https://antigravity.google/docs/changelog.md` (`v1.4.4`, `v1.5.7`, `v1.5.25`, `v1.5.30`)
-- Worker report: [google/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/google/research.md)
+- Worker report: [google/research.md](google/research.md)
 
 ## 4. Prerequisites
 
 - Unmodified `agy` CLI installed at version **`>= 1.5.30`** (minimum floor for ACP `settings.json` permission fix and Workspace quota fix).
 - Authenticated test Google account (personal AI Pro or Free; `agy login --status` exits `0`).
 - `AGY_CLI_DISABLE_AUTO_UPDATE=true` set during spike runs.
-- Dedicated throwaway empty scratch directory as workspace (never run on the real `harness` repo with destructive flags!).
+- Dedicated throwaway empty scratch directory as workspace (never run on the real `bifrost` repo with destructive flags!).
 
 ## 5. Required User Participation
 
@@ -68,9 +68,9 @@ Verify `agy` (`>= v1.5.30`) headless CLI and `agy acp` (`--process-per-session`)
 
 ## 9. Failure Scenarios
 
-- **Unprivileged userns disabled:** `agy --sandbox` and `auto` mode **silently turn off** (`v1.4.4+`); `harness` must treat `agy` as unsandboxed unless wrapped by `bwrap`/Landlock/separate UID (`S07`).
+- **Unprivileged userns disabled:** `agy --sandbox` and `auto` mode **silently turn off** (`v1.4.4+`); `bifrost` must treat `agy` as unsandboxed unless wrapped by `bwrap`/Landlock/separate UID (`S07`).
 - **Custom agent hangs:** Known `subagents.md` bug for misspelled/unmapped tool names — record exact valid tool list from `init.tools` first!
-- **`--dangerously-skip-permissions` overrides `permissions.deny`:** Never pass `--dangerously-skip-permissions` from `harness`.
+- **`--dangerously-skip-permissions` overrides `permissions.deny`:** Never pass `--dangerously-skip-permissions` from `bifrost`.
 - **ACP memory too high on old laptop:** Prefer ephemeral `agy -p --input-format stream-json` for batch steps over persistent `agy acp --process-per-session`.
 
 ## 10. Security Considerations
@@ -87,8 +87,8 @@ Verify `agy` (`>= v1.5.30`) headless CLI and `agy acp` (`--process-per-session`)
 
 ## 12. Expected Architecture Impact
 
-- Selects primary Google adapter mode (`agy acp` vs `agy -p --input-format stream-json`) and exact JSON-RPC/NDJSON parser schemas for `harness-providers/antigravity`.
-- Determines whether Scenario **C** (`<= 2` concurrent Helium agents) is `STRICTLY ENFORCEABLE` (subagent tools stripped) or `BEST-EFFORT`, and whether `harness` must provide its own OS sandbox wrapper (`S07`).
+- Selects primary Google adapter mode (`agy acp` vs `agy -p --input-format stream-json`) and exact JSON-RPC/NDJSON parser schemas for `bifrost-providers/antigravity`.
+- Determines whether Scenario **C** (`<= 2` concurrent Helium agents) is `STRICTLY ENFORCEABLE` (subagent tools stripped) or `BEST-EFFORT`, and whether `bifrost` must provide its own OS sandbox wrapper (`S07`).
 
 ## 13. Alternative Approach if Unsuccessful
 

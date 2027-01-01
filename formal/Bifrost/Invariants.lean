@@ -1,6 +1,6 @@
 /-
-  Harness.Invariants
-  Formal proofs of the five V1 Harness state-machine invariants:
+  Bifrost.Invariants
+  Formal proofs of the five V1 Bifrost state-machine invariants:
     1. `dependencies_satisfied_before_dispatch`
     2. `child_capabilities_subset`
     3. `reservations_preserve_budget` (strictly local ledger per A13)
@@ -14,12 +14,12 @@
     - `dispatch_preserves_budget` (end-to-end)
 -/
 
-import Harness.Workflow
-import Harness.Authorization
-import Harness.Quota
-import Harness.Scheduler
+import Bifrost.Workflow
+import Bifrost.Authorization
+import Bifrost.Quota
+import Bifrost.Scheduler
 
-namespace Harness
+namespace Bifrost
 
 /-! ## 1. Dependency safety -/
 
@@ -210,4 +210,4 @@ theorem terminal_state_cannot_dispatch (st : SchedulerState) (p : Principal) (ta
   unfold dispatch canDispatch
   simp [hterm]
 
-end Harness
+end Bifrost

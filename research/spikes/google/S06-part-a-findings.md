@@ -36,7 +36,7 @@ The currently installed, authenticated Antigravity CLI exposes non-inference mod
 
 - Antigravity usage CLI docs — `https://antigravity.google/docs/cli/commands/usage/` (checked `2026-12-21`): documented `agy usage --json` existence without publishing the standalone JSON envelope schema.
 - Antigravity `statusLine` docs — `https://antigravity.google/docs/cli/statusline/` (checked `2026-12-21`): documented `quota` map with `remaining_fraction`, `reset_time`, and `reset_in_seconds`.
-- Phase 0 Google report — [research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/google/research.md).
+- Phase 0 Google report — [research.md](research.md).
 
 ## Observed Output (Redacted)
 
@@ -141,10 +141,10 @@ Emits two NDJSON lines (no spinner frames):
 | **Bucket ID** | **Yes** | `buckets[].id` (`"gemini-weekly"`, `"gemini-5h"`) | Matches `statusLine` doc's `"gemini-weekly"` example. |
 | **Remaining percentage / fraction** | **Yes** | `buckets[].remaining_fraction` (JSON number, `0.0–1.0`, float32-like precision) | `response` TSV rounds to integer (`45%`, `47%`). Always read `remaining_fraction`, never parse `response`! Absent/null behavior on exhausted/Workspace buckets not tested live here. |
 | **Limit unit** | **Implicit only** | No explicit `unit` field | Fraction of an unpublished pool denominator (`0.0–1.0`); `remaining_amount` / total limit / used tokens **absent**. |
-| **Reset timestamp** | **Yes** | `buckets[].reset_time` (RFC 3339 UTC string with `Z`, second precision) | Unlike `statusLine`, **`reset_in_seconds` is NOT present** — `harness` must compute deltas from `reset_time` (watch local clock skew!). |
+| **Reset timestamp** | **Yes** | `buckets[].reset_time` (RFC 3339 UTC string with `Z`, second precision) | Unlike `statusLine`, **`reset_in_seconds` is NOT present** — `bifrost` must compute deltas from `reset_time` (watch local clock skew!). |
 | **Window duration** | **Partial (enum label only)** | `buckets[].window` (`"weekly"`, `"5h"`) | No numeric `window_duration_seconds` field. |
 | **Account / workspace identity** | **No** | **Absent** | Neither `account_id`, email, workspace ID, nor `plan_tier` appears anywhere in `agy usage --json`! Must be captured separately (e.g., `agy login --status` — note email is mutable, OIDC `sub` is **not** exposed!). |
-| **Observation timestamp (`observed_at`)** | **No** | **Absent** | No server-side timestamp; `harness` must record local UTC + `CLOCK_MONOTONIC` at fetch completion. |
+| **Observation timestamp (`observed_at`)** | **No** | **Absent** | No server-side timestamp; `bifrost` must record local UTC + `CLOCK_MONOTONIC` at fetch completion. |
 | **Overage / AI credit toggle & balance** | **No** | **Absent** | Does not report `useG1Credits` state or Google One AI credit balance. |
 | **Usage / token cost of quota call itself** | **Yes** | `num_turns: 0`, `usage.*: 0`, `duration_seconds: 0` | Confirms `agy usage --json` initiates **zero** model inference. |
 | **Command execution latency** | **Measured** | `11s–17s` wall clock per call | **Critical performance finding:** Synchronous pre-dispatch polling on every task would add 11–17s latency per step! |
@@ -171,11 +171,11 @@ Emits two NDJSON lines (no spinner frames):
 
 **Verdict: `FEASIBLE AT ADMISSION TIME` (with explicit caveats — NOT strictly enforceable globally).**
 
-- **Why feasible:** `agy usage --json` exposes high-precision `remaining_fraction` (`0.0–1.0`), explicit `window` (`"weekly"` / `"5h"`), and UTC RFC 3339 `reset_time` with zero token burn. `harness` can evaluate conjunctive thresholds across **both** `gemini-weekly` and `gemini-5h` before dispatching a task (e.g., block when `min(gemini-weekly.remaining_fraction, gemini-5h.remaining_fraction) < 0.40`), persist `paused_until = reset_time`, and fail closed when fields are missing or stale (Scenario **E**).
+- **Why feasible:** `agy usage --json` exposes high-precision `remaining_fraction` (`0.0–1.0`), explicit `window` (`"weekly"` / `"5h"`), and UTC RFC 3339 `reset_time` with zero token burn. `bifrost` can evaluate conjunctive thresholds across **both** `gemini-weekly` and `gemini-5h` before dispatching a task (e.g., block when `min(gemini-weekly.remaining_fraction, gemini-5h.remaining_fraction) < 0.40`), persist `paused_until = reset_time`, and fail closed when fields are missing or stale (Scenario **E**).
 - **Why caveats are mandatory:**
   1. **Model-to-group mapping gap:** No machine-readable `slugs[]` array inside `groups[]` — requires maintaining/verifying a mapping from CLI slugs (`gemini-helium-*`) to group names (`"Gemini Models"`), failing closed on unrecognized groups/models!
   2. **11–17s latency per poll:** Cannot naively spawn `agy usage --json` synchronously on every dispatch step without degrading workflow latency; requires bounded TTL caching (e.g., refresh once per batch/background cycle) while honoring fail-closed staleness limits.
-  3. **No account/plan identifier in JSON:** `harness` must bind each `agy usage --json` invocation to its isolated account context externally (not trust the payload to self-identify).
+  3. **No account/plan identifier in JSON:** `bifrost` must bind each `agy usage --json` invocation to its isolated account context externally (not trust the payload to self-identify).
   4. **Cross-surface drift:** Live observation proved another active session drained `0.00165` of the `5h` bucket in 25 seconds — validating **`A13` Refuted** (admission-time only; never a hard guarantee against concurrent/in-flight overshoot).
   5. **No overage/credit telemetry:** `agy usage --json` does not report `useG1Credits` state or AI credit balance.
 
@@ -184,4 +184,4 @@ Emits two NDJSON lines (no spinner frames):
 - **S06 Part B (low quota, deferred):** Isolated 2-prompt delta test (`gemini-helium-low` vs `gemini-4-hydrogen-low`) during an idle window (no concurrent session) to confirm per-model consumption ratios and caching/refresh behavior; test `statusLine` `quota` map cross-check; test `GEMINI_API_KEY` failure shape; check stdout vs stderr separation cleanly.
 - **S05:** `agy 1.6.1` `--effort none|max`, `--no-server`/`--server` latency comparison, `agy acp`, custom `.md` agent prompt & subagent-blocking, `--settings '{"useG1Credits":false}'`, and `--sandbox` userns check.
 - **S07:** Headless Linux execution, fallback OAuth token file permissions/isolation (`A04`, `A07`), and `bwrap`/Landlock + SQLite WAL reservation benchmark (`A19`, `A20`).
-- **Updated:** [R02-quota-observability.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/R02-quota-observability.md) and [assumptions.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/docs/assumptions.md).
+- **Updated:** [R02-quota-observability.md](../../R02-quota-observability.md) and [assumptions.md](../../../docs/assumptions.md).

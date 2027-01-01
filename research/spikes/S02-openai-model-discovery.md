@@ -17,7 +17,7 @@ Capture the exact, redacted JSON schema of `GET https://api.openai.com/v1/models
 - `https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference.md` (§1)
 - `https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server.md`
 - `https://learn.chatgpt.com/docs/models.md`
-- Worker report: [openai/research.md](file:///Users/hrushi.2501/Desktop/HB/Projects/harness/research/spikes/openai/research.md)
+- Worker report: [openai/research.md](openai/research.md)
 
 ## 4. Prerequisites
 
@@ -67,7 +67,7 @@ Capture the exact, redacted JSON schema of `GET https://api.openai.com/v1/models
 
 ## 12. Expected Architecture Impact
 
-- Defines the exact `harness-providers/openai` model-discovery parser (distinct from classic Platform API `.data[].id`!).
+- Defines the exact `bifrost-providers/openai` model-discovery parser (distinct from classic Platform API `.data[].id`!).
 - Determines whether TOML workflow validation can trust `GET /v1/models` as authoritative for `A08` and whether capability fields (`reasoning.effort`, context size) must come from a versioned static table overlaid on live slugs.
 
 ## 13. Alternative Approach if Unsuccessful

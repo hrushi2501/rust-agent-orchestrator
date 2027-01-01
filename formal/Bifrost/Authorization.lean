@@ -1,12 +1,12 @@
 /-
-  Harness.Authorization
+  Bifrost.Authorization
   Deterministic authorization, tenant/owner isolation, and capability
   intersection hierarchy (installation → user → workspace → workflow → agent → task).
 -/
 
-import Harness.Workflow
+import Bifrost.Workflow
 
-namespace Harness
+namespace Bifrost
 
 /-- Principal attempting to act on a tenant-owned resource. -/
 structure Principal where
@@ -49,4 +49,4 @@ def authorize (p : Principal) (r : Resource) : Bool :=
     && Autonomy.le r.requiredAutonomy p.maxAutonomy
     && permitsAll p.caps r.requiredCaps
 
-end Harness
+end Bifrost
